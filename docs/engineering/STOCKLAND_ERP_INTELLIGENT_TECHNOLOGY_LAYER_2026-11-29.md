@@ -1,0 +1,135 @@
+# Stockland ERP — Intelligent Technology Layer Execution
+
+**Date:** 29 November 2026  
+**Protected product:** Stockland Ethiopia ERP 16.2.18  
+**Canonical application branch:** `delivery/stockland-full-erp-completion-2026-11-11`  
+**Work branch:** `infra/stockland-intelligent-technology-layer-2026-11-29`
+
+## 1. Objective
+
+Add advanced, tool-connected intelligence and automation around the existing 16.2.18 ERP without replacing its WordPress/PHP/MySQL application, changing its business rules, or rewriting the protected installer. The result is one ERP with an external, separately deployable technology layer.
+
+## 2. Protected invariants
+
+- The 16.2.18 production installer/reference and its exact SHA-256 remain immutable.
+- Product identity stays 16.2.18. Any later maintenance package has a new exact source commit, manifest, artifact ID and digest.
+- WordPress/PHP/MySQL remains the authoritative source for Stockland users, permissions, operational records, stock, money, payroll, journals and audit history.
+- Existing ERP domain services, approval paths, maker-checker controls, branch/location restrictions and idempotent transaction handling remain authoritative.
+- No production installation, data mutation, DNS/origin change, secret provisioning or service deployment is included in a source-code work target.
+- No in-app code-copy/paste agent or self-editing production agent is created. Codex engineering is repository-only, on isolated branches, using tests and PRs.
+- Daily POS, Product Master and Receiving remain distinct import workflows. Only the assigned Branch Manager may release the Daily POS import.
+- Agents may read authorized information, validate, stage, reconcile, explain and recommend. They may not autonomously approve or post POS, stock, receiving, transfers, accounting journals, payroll, payouts or payments.
+
+## 3. Selected hosting and runtime pattern
+
+### ERP and external orchestration
+
+1. **ERP:** existing WordPress/PHP/MySQL application, unchanged as the business system of record.
+2. **External orchestration:** a new, separate Cloudflare Worker + Workflows service. Do not modify the existing asset-only Worker named `erp`.
+3. **D1:** execution metadata, idempotency records, compact agent-session summaries and approved non-sensitive knowledge metadata only. Never store authoritative ERP transactions, balances, payroll, personal documents or unrestricted conversation transcripts here.
+4. **WordPress bridge:** narrow REST endpoints authenticate the external service and delegate to existing ERP domain services. External services never connect directly to the ERP MySQL database.
+5. **AI model adapter:** provider-independent interface. Provider credentials are secrets, not source files. Free-tier model services must never receive payroll/employee/customer/supplier PII, secrets, or private business records.
+6. **Development and verification:** Git branches, PRs and GitHub Actions with disposable synthetic fixtures. No production database in CI.
+
+### Shared-host constraints
+
+The ERP's shared-host request lifecycle must not depend on server cron, resident queue consumers, long-running PHP processes, or a permanently active agent. Background work must be initiated by authenticated webhooks or an external scheduler and processed in bounded, resumable steps. Existing import chunking and `import_jobs` / `import_rows` flows are reused where appropriate; do not invent a second importer.
+
+### External service deployment state
+
+The repository's prior account inventory recorded an asset-only `erp` Worker and no D1 database, Queue, Durable Object or DNS zone. These are dated observations, not current deployment proof. Re-read account inventory and pricing before provisioning. The new service must remain undeployed until its configuration, secrets, bindings, authentication, and contract tests are complete.
+
+## 4. Technology features to deliver
+
+### A. ERP AI Copilot
+
+- Natural-language questions answered from authenticated, role- and branch-scoped ERP query tools.
+- Responses distinguish source facts, calculated metrics and AI recommendations.
+- Show the source report/record identifiers and the period/location filters behind each answer.
+- Read-only by default. A proposed action is represented as a draft or existing ERP workflow request, never an automatic transaction.
+
+### B. Specialist agent orchestration
+
+One coordinator invokes only the required specialist, rather than running every agent in parallel.
+
+| Specialist | Allowed responsibility | Prohibited authority |
+|---|---|---|
+| Data Intake | Read approved email/files; extract, normalize, validate, deduplicate and stage data | No final import release or posting |
+| ERP Intelligence | Query authorized ERP tools; explain KPIs and operational questions | No writes to business records |
+| Operations & Reconciliation | Scheduled comparisons, exception detection, low-stock alerts and proposed replenishment/transfers | No stock movement, adjustment, journal or approval |
+| Codex Engineering | Repository inspection, isolated code changes, tests, commits and PRs | No production ERP editing or production database access |
+
+### C. Document and file intelligence
+
+Support approved Gmail and Drive intake, Excel/CSV files, supplier invoices, delivery notes and scanned documents. Extraction and OCR results must include source file identity, confidence, validation errors and duplicate checks. Data flows into the relevant existing staging/import path and waits for its established human release step.
+
+### D. Inventory and business intelligence
+
+Add evidence-grounded analysis for demand by SKU/size/colour/branch, low-stock and excess-stock signals, slow-moving stock, branch transfer recommendations, sales trends and reconciliation variances. Computations must use defined ERP queries and validated formulas; the model explains the results rather than inventing figures.
+
+### E. MCP and approved tool integration
+
+Expose only purpose-built, least-privilege tools to AI systems. Tools must carry explicit read/stage/write semantics, role and location scope, payload schemas, audit metadata and approval requirements. A tool's existence does not confer permission to use it.
+
+### F. Persistent compact memory
+
+Persist task summaries, execution cursors, approved business terminology and references to approved SOPs. Retrieve only the small context relevant to the current user, role, branch and task. Keep personal, payroll, customer/supplier confidential and secret material out of model-provider memory and unprotected vector indexes.
+
+### G. Observability and controls
+
+Provide job/run state, source and destination IDs, retry counts, latency, failure reasons, workflow history, approval waiting state, provider/model usage and redacted audit events. Logs must exclude secrets, signatures, raw attachments and private PII.
+
+## 5. WordPress bridge contract
+
+Every external call must:
+
+- use HTTPS and a dedicated secret held only in platform secret storage;
+- sign a canonical request containing method, exact path, timestamp, nonce, idempotency key and body hash using HMAC-SHA256;
+- reject invalid signatures, expired timestamps, reused nonces, malformed JSON and oversized payloads;
+- enforce idempotency and bounded retries;
+- authenticate the originating ERP service separately from the current human actor;
+- apply the active ERP profile, capability, row/object and branch/location scope on the WordPress side;
+- delegate to existing domain services, record an audit event and return a minimal result;
+- fail closed when the service secret, permission profile, source record or requested capability is unavailable.
+
+The external Worker may not choose an approver or impersonate an ERP employee. No REST route may offer an agent a generic SQL, arbitrary CRUD or arbitrary method-dispatch facility.
+
+## 6. Durable job and workflow behavior
+
+The ERP database owns any user-visible business job and its authoritative outcome. The orchestrator/D1 keeps a non-authoritative execution mirror.
+
+Use explicit, bounded states such as `QUEUED`, `CLAIMED`, `RUNNING`, `WAITING_APPROVAL`, `RETRY_WAIT`, `COMPLETED` and `FAILED`. Store an opaque job ID, idempotency key/hash, current step/cursor, attempt count, lease/expiry, timestamps and a final receipt. Do not copy sensitive business payloads into D1. A retry must resume from a verified checkpoint and must not duplicate a business effect.
+
+Cloudflare Workflows is for waiting, retry, orchestration and network-bound operations, not heavy CPU computation or a full Codex CLI runtime. Cron Triggers are merely wake-up/sweeper signals; they are not a substitute for durable business job state.
+
+## 7. Delivery sequence
+
+1. **Codex role alignment:** complete and verify the four existing role definitions against the active 16.2.18 instructions.
+2. **Runtime foundation:** add a separate Worker/Workflows project, schema migrations for minimal execution metadata, health/readiness route, request authentication, idempotency and unit/contract tests.
+3. **WordPress integration contract:** trace the actual plugin bootstrap and authority/service patterns; add only narrow read/stage REST capabilities with authorization tests.
+4. **Data-intake pipeline:** wire Gmail/Drive and document/file intake to existing separate import staging paths; include duplicate detection and human release.
+5. **ERP Copilot and specialist tools:** implement scoped query tools, source references, coordinator and compact memory retrieval.
+6. **Operations intelligence:** implement discrepancy, demand and replenishment analysis and alerting as recommendations/exceptions.
+7. **MCP integrations and control center:** expose approved tools and provide run state, observability and model cost/usage visibility.
+8. **End-to-end verification:** test security, access denial, replay, idempotency, retries, workflow resumption, branch scope, importer separation, human approval and no autonomous posting. Deploy only after a separate Owner-controlled infrastructure configuration step.
+
+## 8. Acceptance tests
+
+- Protected 16.2.18 installer bytes and digest are unchanged.
+- Four Codex roles consistently recognize the 16.2.18 baseline and repository-only engineering boundary.
+- HMAC canonicalization, expiry, nonce replay, body hash, idempotency, payload limits and secret redaction are covered by automated tests.
+- D1 migrations are repeat-safe and contain no authoritative Stockland business tables or PII fields.
+- Workflow retries/resumption are bounded, observable and do not duplicate effects.
+- WordPress bridge denies unauthenticated, expired, replayed, unauthorized, wrong-branch and wrong-object requests.
+- Daily POS, Product Master and Receiving remain separate; Daily POS release is Branch Manager-only.
+- Tests prove no agent path can approve or post POS, stock movement, receiving, journal, payroll, payment or payout operations.
+- AI answers are grounded in authorized source records; recommendations are explicitly labeled and traceable.
+- No production data or credentials appear in tests, logs, artifacts or provider requests.
+- All CI outcomes are tied to the exact source commit. Skipped/blocked/not-run checks are not PASS.
+
+## 9. Execution status at creation
+
+- Dedicated Git working branch created.
+- Four existing Codex agent role files updated to remove conflicting old-version assumptions and define the 16.2.18, isolated-runtime, least-privilege boundaries.
+- Worker/Workflows implementation, WordPress bridge, runtime provisioning, and production deployment remain subsequent targets; they are not represented as completed by the role-file update.
+- No plugin PHP/JS/CSS/SQL, installer ZIP, production site, production database, or Cloudflare account resource was changed.
