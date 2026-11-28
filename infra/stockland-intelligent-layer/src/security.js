@@ -59,10 +59,54 @@ export function safeEqualHex(left, right) {
   return difference === 0;
 }
 
+export async function readRequestBodyLimited(request, maxBytes) {
+  const stream = request.clone().body;
+  if (!stream) return { ok: true, rawBody: "" };
+
+  const reader = stream.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { ok: false, reason: "request_too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "body_read_failed" };
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return {
+      ok: true,
+      rawBody: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    };
+  } catch {
+    return { ok: false, reason: "invalid_utf8" };
+  }
+}
+
 export async function verifySignedRequest(
   request,
   secret,
-  { nowSeconds = Math.floor(Date.now() / 1000), maxSkewSeconds = DEFAULT_MAX_SKEW_SECONDS } = {},
+  {
+    nowSeconds = Math.floor(Date.now() / 1000),
+    maxSkewSeconds = DEFAULT_MAX_SKEW_SECONDS,
+    rawBody: bodyOverride,
+  } = {},
 ) {
   const timestamp = request.headers.get("x-stockland-timestamp") || "";
   const nonce = request.headers.get("x-stockland-nonce") || "";
@@ -83,7 +127,7 @@ export async function verifySignedRequest(
   const url = new URL(request.url);
   if (url.search) return { ok: false, reason: "query_not_allowed" };
 
-  const rawBody = await request.clone().text();
+  const rawBody = typeof bodyOverride === "string" ? bodyOverride : await request.clone().text();
   const bodyHash = await sha256Hex(rawBody);
   const canonical = canonicalRequest({
     method: request.method,
