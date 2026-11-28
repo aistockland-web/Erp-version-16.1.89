@@ -25,7 +25,7 @@
     },
     "source_patch_sha256": "8c13190bb838a39b2d74f69a372d44c73d1f560616642ce1a36ecf27d7edcdde",
     "fresh_install_ddl_patch_sha256": "104b9b28bb20105dc282b11c17982633c5ff5b8e1d34a299f1adc29bec608fbc",
-    "canonical_source_commit": "609df0e7898999a6d4504ec9a2039684770bb009",
+    "canonical_source_commit": "8615d67c5647c3b2280db4dd068ecb3a9a917030",
     "github_release_id": null,
     "provenance_note": "The canonical editable source is maintained in the repository. canonical_source_commit records the exact Git checkout used for this build (the pull-request merge commit in PR verification). The one-pack installer is deterministically generated from that checkout; CI records the workflow run, artifact ID and independently verifiable SHA-256. A GitHub Release/tag is not claimed unless a release ID is separately recorded."
   },
@@ -60,8 +60,8 @@
       },
       {
         "path": "CHANGELOG.md",
-        "bytes": 7953,
-        "sha256": "6fb840e5ff54ede6d8c418a8876886b3309a0d9dda32f6e28bc2219151e96aee"
+        "bytes": 9076,
+        "sha256": "7e5193407013b6d2501cb59f2fe7f3a0115b15c802b7de1f19052c45b1d2150d"
       },
       {
         "path": "GO_LIVE_RUNBOOK.md",
@@ -90,18 +90,18 @@
       },
       {
         "path": "assets/app.css",
-        "bytes": 262046,
-        "sha256": "33dbef3c96bd47bd8725763b3134b674083ec859b3ca3672729cf0bfca3cae78"
+        "bytes": 262277,
+        "sha256": "040737fc750ab2322ba596dcabc5440c608afcd8bc89f3c9fc8aeaee98e9f3fb"
       },
       {
         "path": "assets/app.js",
-        "bytes": 613948,
-        "sha256": "540d5bf32ff6e10caaaacfe09ae0deff6c7900580de0314c7e33f4be865ab8c4"
+        "bytes": 618691,
+        "sha256": "4a54d1b3fe3e5a00896f6b809f456e2c5d86c632b3a7aae9f740f3499929982c"
       },
       {
         "path": "assets/app.min.css",
-        "bytes": 249780,
-        "sha256": "3ba777923ea2985c2e075d393e15fd9aa4f211ce46f4634944444ba087083c3c"
+        "bytes": 250009,
+        "sha256": "14b47dcfa6cef52f1186b66a4e714f66bdf2840003b7eca60902afa709ca9f69"
       },
       {
         "path": "assets/bootstrap.min.css",
@@ -425,8 +425,8 @@
       },
       {
         "path": "includes/rest/class-rest-app.php",
-        "bytes": 255058,
-        "sha256": "95dc47fcfcec744936b697f5fa1cbeb595bc4137f3bb57466592a5b8db4ba609"
+        "bytes": 258219,
+        "sha256": "9e5248f0eb84d6230ad1b525c878199fcaf858632e148ee950dcd96f585bbf8f"
       },
       {
         "path": "includes/rest/class-rest-calendar.php",
@@ -455,8 +455,8 @@
       },
       {
         "path": "includes/rest/class-rest-import-v16.php",
-        "bytes": 163829,
-        "sha256": "24c5aa61ca9c9bca01b06d45eb4e0148a1e83f7937d37f98b26fc72ad46cef8e"
+        "bytes": 171111,
+        "sha256": "1a13a03cec30c5d91bb5b1e3146fa135476af34cf7b8d9538877d6febf66acb0"
       },
       {
         "path": "includes/rest/class-rest-inventory-report-v16.php",
@@ -480,8 +480,8 @@
       },
       {
         "path": "includes/rest/class-rest-pos-integrations.php",
-        "bytes": 25190,
-        "sha256": "629979564eed1fd22c5afd5d9f705ea2059c9527e6662e014dca0e4c3ab0275f"
+        "bytes": 26395,
+        "sha256": "104614af0629a85916ea7e7f2cd5cda3826f086fb47e8266ddff096b4326cbb4"
       },
       {
         "path": "includes/rest/class-rest-products.php",
@@ -515,8 +515,8 @@
       },
       {
         "path": "includes/rest/class-rest-setup.php",
-        "bytes": 29152,
-        "sha256": "287ff015d6cadb44b321613789eea71efc49910f0d7c54be146a2a8ef0ea4ba6"
+        "bytes": 29475,
+        "sha256": "0147d15083501ef1c6b9e0ec36a65fff6ef9069a276c49579d2eccbc0998b2d8"
       },
       {
         "path": "includes/rest/class-rest-sop-library.php",

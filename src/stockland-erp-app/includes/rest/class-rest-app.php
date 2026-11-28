@@ -204,6 +204,17 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		);
 		register_rest_route(
 			self::NAMESPACE_V1,
+			'/app/me/password',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'change_own_password' ),
+				'permission_callback' => function () {
+					return is_user_logged_in();
+				},
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_V1,
 			'/app/users/(?P<id>\d+)',
 			array(
 				'methods'             => 'POST',
@@ -2620,6 +2631,37 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	}
 
 	/**
+	 * Self-service password change from the profile menu: requires the current password, never logs the secret.
+	 *
+	 * @param WP_REST_Request $r Request with current_password and new_password.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function change_own_password( WP_REST_Request $r ) {
+		$uid  = get_current_user_id();
+		$user = get_userdata( $uid );
+		$p    = $r->get_json_params();
+		$cur  = (string) ( $p['current_password'] ?? '' );
+		$new  = (string) ( $p['new_password'] ?? '' );
+		if ( ! $user ) {
+			return new WP_Error( 'not_logged_in', 'Sign in again to change your password.', array( 'status' => 401 ) );
+		}
+		if ( ! wp_check_password( $cur, $user->user_pass, $uid ) ) {
+			return new WP_Error( 'wrong_password', 'Your current password is not correct.', array( 'status' => 403 ) );
+		}
+		if ( strlen( $new ) < 10 ) {
+			return new WP_Error( 'weak_password', 'The new password must be at least 10 characters.', array( 'status' => 400 ) );
+		}
+		if ( hash_equals( $cur, $new ) ) {
+			return new WP_Error( 'same_password', 'Choose a password different from the current one.', array( 'status' => 400 ) );
+		}
+		wp_set_password( $new, $uid );
+		WP_Session_Tokens::get_instance( $uid )->destroy_others( wp_get_session_token() );
+		wp_set_auth_cookie( $uid, false, '', wp_get_session_token() );
+		Stockland_Audit::log( $uid, null, 'USER_PASSWORD_CHANGED', null, null, null, null, 'password changed by the user', 'USER-' . $uid );
+		return rest_ensure_response( array( 'changed' => true ) );
+	}
+
+	/**
 	 * Updates an ERP user's role, activation state, and location scope.
 	 *
 	 * @param WP_REST_Request $r REST request that supplies the operation parameters.
@@ -2630,7 +2672,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		global $wpdb;
 		$target = (int) $r['id'];
 		$p      = $r->get_json_params();
-		$row    = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE wp_user_id=%d', 'users', $target ), ARRAY_A );
+		$row    = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE wp_user_id=%d', Stockland_DB::table( 'users' ), $target ), ARRAY_A );
 		if ( ! $row ) {
 			return new WP_Error( 'not_found', 'Stockland user not found.', array( 'status' => 404 ) );
 		}
@@ -2641,6 +2683,10 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( 'owner' === $row['role'] && ! Stockland_Authority::is_owner() ) {
 			return new WP_Error( 'owner_only', 'Owner accounts can be administered only by the Owner.', array( 'status' => 403 ) );
 		}
+		$new_password = isset( $p['password'] ) ? (string) $p['password'] : '';
+		if ( '' !== $new_password && strlen( $new_password ) < 10 ) {
+			return new WP_Error( 'weak_password', 'The new password must be at least 10 characters.', array( 'status' => 400 ) );
+		}
 		$primary    = array_key_exists( 'branch_location_id', $p ) && '' !== $p['branch_location_id'] ? (int) $p['branch_location_id'] : null;
 		$assignment = $this->validated_assignment( $role, $primary, array_key_exists( 'location_ids', $p ) ? $p['location_ids'] : Stockland_Authority::location_ids( $target ) );
 		if ( is_wp_error( $assignment ) ) {
@@ -2648,7 +2694,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		}
 		$active = isset( $p['is_active'] ) ? (bool) $p['is_active'] : (bool) $row['is_active'];
 		if ( 'management' === $row['role'] && ! $active ) {
-			$remaining = (int) Stockland_DB::read_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE role=\'management\' AND is_active=1 AND wp_user_id<>%d', 'users', $target ) );
+			$remaining = (int) Stockland_DB::read_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE role=\'management\' AND is_active=1 AND wp_user_id<>%d', Stockland_DB::table( 'users' ), $target ) );
 			if ( $remaining < 1 ) {
 				return new WP_Error( 'last_management', 'At least one active Management user must remain.', array( 'status' => 409 ) );
 			}
@@ -2681,14 +2727,31 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			if ( ! $this->sync_location_assignments( $target, $active ? $assignment['location_ids'] : array(), $active ? $branch : null, get_current_user_id() ) ) {
 				throw new Exception( 'Could not save the user operational scope.' );
 			}
+			if ( '' !== $new_password ) {
+				// The editor always offered a password field but nothing applied it; the reset is now real, audited (no secret logged) and ends the target's other sessions.
+				wp_set_password( $new_password, $target );
+				if ( ! Stockland_Audit::log( get_current_user_id(), $branch, 'USER_PASSWORD_RESET', null, null, null, null, 'password reset by administrator', 'USER-' . $target ) ) {
+					throw new Exception( 'Audit event could not be recorded; password reset was not committed.' );
+				}
+			}
 			if ( ! Stockland_Audit::log( get_current_user_id(), $branch, 'USER_UPDATE', null, null, $row['role'] . '/' . $row['branch_location_id'], $active ? $role : 'INACTIVE', null, (string) $target ) ) {
 				throw new Exception( 'Audit event could not be recorded; user update was not committed.' );
 			}
 			if ( false === Stockland_DB::execute_query( 'COMMIT' ) ) {
 				throw new Exception( 'User update commit failed.' );
 			}
+			if ( '' !== $new_password ) {
+				$sessions = WP_Session_Tokens::get_instance( $target );
+				if ( get_current_user_id() === $target ) {
+					$sessions->destroy_others( wp_get_session_token() );
+					wp_set_auth_cookie( $target, false, '', wp_get_session_token() );
+				} else {
+					$sessions->destroy_all();
+				}
+			}
 			return rest_ensure_response(
 				array(
+					'password_changed'   => '' !== $new_password,
 					'updated'            => true,
 					'wp_user_id'         => $target,
 					'branch_location_id' => $branch,
@@ -3898,7 +3961,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			if ( false === Stockland_DB::execute_query( 'COMMIT' ) ) {
 				throw new Exception( 'Reconciliation commit failed.' );
 			}
-			return rest_ensure_response( Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE adjustment_id=%s', 'adjustments', $id ), ARRAY_A ) );
+			return rest_ensure_response( Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE adjustment_id=%s', Stockland_DB::table( 'adjustments' ), $id ), ARRAY_A ) );
 		} catch ( Throwable $e ) {
 			Stockland_DB::execute_query( 'ROLLBACK' );
 			return new WP_Error( 'save_failed', $e->getMessage(), array( 'status' => 500 ) );}
@@ -3919,7 +3982,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( ! in_array( $decision, array( 'Approved', 'Rejected' ), true ) ) {
 			return new WP_Error( 'invalid_decision', 'Decision must be Approved or Rejected.', array( 'status' => 400 ) );
 		}
-		$peek = Stockland_DB::read_row( $wpdb->prepare( 'SELECT location_id FROM %i WHERE id=%d', 'adjustments', $id ), ARRAY_A );
+		$peek = Stockland_DB::read_row( $wpdb->prepare( 'SELECT location_id FROM %i WHERE id=%d', Stockland_DB::table( 'adjustments' ), $id ), ARRAY_A );
 		if ( ! $peek ) {
 			return new WP_Error( 'not_found', 'Adjustment request not found.', array( 'status' => 404 ) );
 		}
@@ -3931,7 +3994,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			Stockland_DB::release_day_lock( $lock );
 			return new WP_Error( 'transaction_failed', 'Could not start adjustment decision transaction.', array( 'status' => 500 ) );}
 		try {
-			$a = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', 'adjustments', $id ), ARRAY_A );
+			$a = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', Stockland_DB::table( 'adjustments' ), $id ), ARRAY_A );
 			if ( ! $a ) {
 				throw new Exception( 'Adjustment request not found.' );
 			}
@@ -4406,7 +4469,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( ! in_array( $decision, array( 'Approved', 'Rejected' ), true ) ) {
 			return new WP_Error( 'invalid_decision', 'Decision must be Approved or Rejected.', array( 'status' => 400 ) );
 		}
-		$b = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', 'count_batches', $id ), ARRAY_A );
+		$b = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', Stockland_DB::table( 'count_batches' ), $id ), ARRAY_A );
 		if ( ! $b ) {
 			return new WP_Error( 'not_found', 'Physical count batch not found.', array( 'status' => 404 ) );
 		}
@@ -4424,7 +4487,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			Stockland_DB::release_day_lock( $lock );
 			return new WP_Error( 'transaction_failed', 'Could not start physical-count decision transaction.', array( 'status' => 500 ) );}
 		try {
-			$batch = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', 'count_batches', $id ), ARRAY_A );
+			$batch = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', Stockland_DB::table( 'count_batches' ), $id ), ARRAY_A );
 			if ( ! $batch || 'Pending' !== $batch['status'] ) {
 				throw new Exception( 'Physical count is no longer pending.' );
 			}
@@ -4456,14 +4519,14 @@ class Stockland_REST_App extends Stockland_REST_Base {
 					)
 				);
 			}
-			$lines = Stockland_DB::read_results( $wpdb->prepare( 'SELECT * FROM %i WHERE batch_id=%s ORDER BY id FOR UPDATE', 'count_lines', $batch['batch_id'] ), ARRAY_A );
+			$lines = Stockland_DB::read_results( $wpdb->prepare( 'SELECT * FROM %i WHERE batch_id=%s ORDER BY id FOR UPDATE', Stockland_DB::table( 'count_lines' ), $batch['batch_id'] ), ARRAY_A );
 			foreach ( $lines as $line ) {
 				$current = Stockland_DB::get_physical_stock( (int) $batch['location_id'], $line['sku'] );
 				if ( abs( $current - (float) $line['system_qty'] ) > 0.00001 ) {
 					throw new Exception( 'Stock changed after the physical count for ' . $line['sku'] . '. Recount is required before this batch can be approved.' );
 				}
 			}
-			$adjustments = Stockland_DB::read_results( $wpdb->prepare( 'SELECT * FROM %i WHERE count_batch_id=%s AND status=\'Pending\' FOR UPDATE', 'adjustments', $batch['batch_id'] ), ARRAY_A );
+			$adjustments = Stockland_DB::read_results( $wpdb->prepare( 'SELECT * FROM %i WHERE count_batch_id=%s AND status=\'Pending\' FOR UPDATE', Stockland_DB::table( 'adjustments' ), $batch['batch_id'] ), ARRAY_A );
 			foreach ( $adjustments as $a ) {
 				if ( false === Stockland_Ledger::record( (int) $a['location_id'], $a['sku'], 'PHYSICAL_COUNT_ADJUSTMENT', (float) $a['variance_qty'], 'adjustment', (string) $a['id'], $batch['count_date'], get_current_user_id() ) ) {
 					throw new Exception( 'Could not post the physical-count adjustment for ' . $a['sku'] . '.' );

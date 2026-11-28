@@ -105,6 +105,24 @@ final class Stockland_REST_POS_Integrations extends Stockland_REST_Base {
 						'description' => 'Authenticated supplier API integration with paging, replay protection and reconciliation.',
 					),
 					array(
+						'code' => 'API_PUSH',
+						'label' => 'ERP Push API (JSON)',
+						'state' => 'FRAMEWORK_AVAILABLE',
+						'description' => 'The POS, its middleware or a branch service POSTs a day of sale lines to /import/daily-sales/api with a WordPress Application Password. Lines are validated and staged like a file upload; a Branch Manager still releases.',
+					),
+					array(
+						'code' => 'WIFI',
+						'label' => 'WiFi / LAN POS terminal',
+						'state' => 'FRAMEWORK_AVAILABLE',
+						'description' => 'Terminal on the branch WiFi/LAN: its export is collected by the branch folder agent or pushed through the ERP Push API. The ERP does not open inbound connections to the terminal.',
+					),
+					array(
+						'code' => 'BLUETOOTH',
+						'label' => 'Bluetooth transfer',
+						'state' => 'FRAMEWORK_AVAILABLE',
+						'description' => 'Report received from the terminal over Bluetooth on a branch phone/PC, then uploaded with channel Bluetooth (or dropped into the agent folder). The ERP does not pair with devices.',
+					),
+					array(
 						'code' => 'WEBHOOK',
 						'label' => 'Vendor Webhook',
 						'state' => 'ADAPTER_REQUIRED',
@@ -222,7 +240,7 @@ final class Stockland_REST_POS_Integrations extends Stockland_REST_Base {
 		if ( '' === $device_name || strlen( $device_name ) > 80 || '' === $vendor || strlen( $vendor ) > 80 || strlen( $model ) > 80 ) {
 			return new WP_Error( 'pos_device_details_invalid', 'Provide a device name and vendor; each field is limited to 80 characters.', array( 'status' => 400 ) );
 		}
-		$allowed_transports = array( 'REST_API', 'WEBHOOK', 'LOCAL_GATEWAY', 'DEVICE_SDK', 'FILE_EXCHANGE' );
+		$allowed_transports = array( 'REST_API', 'API_PUSH', 'WEBHOOK', 'LOCAL_GATEWAY', 'WIFI', 'BLUETOOTH', 'DEVICE_SDK', 'FILE_EXCHANGE' );
 		if ( ! in_array( $transport, $allowed_transports, true ) ) {
 			return new WP_Error( 'pos_device_transport_invalid', 'Choose a supported connection pattern from the integration registry.', array( 'status' => 400 ) );
 		}
@@ -249,7 +267,7 @@ final class Stockland_REST_POS_Integrations extends Stockland_REST_Base {
 				'branch_name' => (string) $branch['location_name'],
 				'source_system' => $source_system,
 				'data_direction' => 'INBOUND_POS_SALES',
-				'adapter_state' => 'ADAPTER_REQUIRED',
+				'adapter_state' => in_array( $transport, array( 'API_PUSH', 'WIFI', 'BLUETOOTH', 'LOCAL_GATEWAY', 'FILE_EXCHANGE' ), true ) ? 'FRAMEWORK_AVAILABLE' : 'ADAPTER_REQUIRED',
 				'connection_status' => 'NOT_CONNECTED',
 				'credential_status' => 'NOT_CONFIGURED',
 				'last_sync_at' => null,

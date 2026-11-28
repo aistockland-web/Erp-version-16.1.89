@@ -203,6 +203,17 @@ class Stockland_REST_Setup {
 		if ( ! $this->application_ready_for_app_routes() ) {
 			register_rest_route(
 				self::NS,
+				'/app/me/password',
+				array(
+					'methods'             => 'POST',
+					'callback'            => function ( $r ) {
+						return $this->access_controller()->change_own_password( $r ); },
+					'permission_callback' => function () {
+						return is_user_logged_in(); },
+				)
+			);
+			register_rest_route(
+				self::NS,
 				'/app/access/bootstrap',
 				array(
 					'methods'             => 'GET',
