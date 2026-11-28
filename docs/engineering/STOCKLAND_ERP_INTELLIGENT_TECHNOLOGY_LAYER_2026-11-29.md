@@ -133,3 +133,28 @@ Cloudflare Workflows is for waiting, retry, orchestration and network-bound oper
 - Four existing Codex agent role files updated to remove conflicting old-version assumptions and define the 16.2.18, isolated-runtime, least-privilege boundaries.
 - Worker/Workflows implementation, WordPress bridge, runtime provisioning, and production deployment remain subsequent targets; they are not represented as completed by the role-file update.
 - No plugin PHP/JS/CSS/SQL, installer ZIP, production site, production database, or Cloudflare account resource was changed.
+
+
+## Execution update — source foundation added
+
+- Working branch: `infra/stockland-intelligent-technology-layer-2026-11-29`.
+- Pull request: [#164 — Isolate Stockland 16.2.18 intelligent technology layer](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164).
+- The branch is 18 commits ahead of the exact canonical base `b61cd19614a64194cc46e89a60d968f6b6695e7e` and has no commits behind it at the latest comparison.
+- Added a separate Worker/Workflow source project at `infra/stockland-intelligent-layer/`.
+- Added an HMAC-SHA256 signed ingress contract with timestamp expiry, unique nonce, idempotency key, body hash, strict operation allowlist and bounded body reads.
+- Added D1 migrations for opaque job/Workflow references, hashes, state and short-lived nonce records only. No ERP business data or PII tables are defined.
+- Added a Workflow handoff state `WAITING_FOR_ERP_BRIDGE`. This target does not process business records; the WordPress REST bridge is not yet implemented.
+- Added Node security/contract tests and an exact-branch GitHub Actions workflow that runs tests, generates binding types, applies migrations to local D1, and bundles in dry-run mode only.
+- The checked-in Wrangler config uses a zero UUID placeholder, disables Workers.dev and preview URLs, and does not contain an account-specific deployment target. Do not deploy it.
+- Cloudflare account read-back still shows only the pre-existing asset-only `erp` Worker and no D1 database. The existing Worker was not edited and no Cloudflare resource was created.
+- Test/CI state at this update: GitHub connector returned no workflow runs or combined status checks for the new exact head; therefore the tests and dry-run bundle are **NOT RUN / NOT VERIFIED** from this session. Do not treat source files or a pending CI trigger as PASS.
+
+## Next implementation targets
+
+1. Verify and correct the new Worker CI job, package-lock reproducibility and Wrangler configuration against the exact PR head.
+2. Trace the live 16.2.18 plugin bootstrap, REST registration, authority/profile/location checks and reusable job/import services.
+3. Implement the narrow WordPress bridge with HMAC verification, job ownership/scope checks, and read/stage-only operations.
+4. Connect Workflows to that bridge with resumable, bounded processing and exact authorization/approval regression tests.
+5. Add approved document intake and grounded read-only assistant tools, followed by MCP and operations dashboards.
+
+No Worker was deployed; no D1 database, secret, DNS change, production host connection, live transaction or production data mutation was performed.
