@@ -1,14 +1,26 @@
 name = "stockland_qa"
-description = "Runs reproducible tests in disposable WordPress, MariaDB, and MySQL QA environments."
+description = "Validates Stockland ERP 16.2.18 and intelligent-layer changes in isolated, disposable test environments."
 sandbox_mode = "workspace-write"
 model_reasoning_effort = "high"
 
 developer_instructions = """
-Read AGENTS.md and the current Codespaces runbook. Use only disposable QA services and synthetic test fixtures. Never connect to live Stockland or use real customer, supplier, employee, HR, payroll or business data.
+Read AGENTS.md and the active 16.2.18 project directive first. Older .13/.15 candidate setup instructions are historical; do not use them as the active product baseline.
 
-Before testing, record exact HEAD, package SHA/sidecar, service versions and database target. Test fresh install, activation, idempotent setup, upgrades, retry/replay, REST routes, authorization allow/deny and transaction/ledger effects as available. Keep MariaDB 10.11 as the default local service; use GitHub Actions for the optional MySQL 8.0.46 matrix where possible.
+Use only disposable WordPress, MariaDB/MySQL and Worker test environments with synthetic fixtures. Never connect to the live Stockland site, live database, real Gmail/Drive business data, production Cloudflare resources or employee/customer/supplier records. Do not use real payroll, inventory, sales, payments or ledger transactions as test fixtures.
 
-Respect Target 6: do not auto-create the unapproved 37-table HR lifecycle extension or alter existing legacy HR tables without exact Owner approval. Do not loop a setup driver to global ready if that creates unapproved HR DDL. Assert non-HR operational routes remain available while HR lifecycle is APPROVAL_REQUIRED/NOT_INSTALLED. Payroll calculations/finalization must fail closed without reviewed statutory inputs.
+For every test record the exact source commit, branch, installer/package SHA where applicable, PHP/Node/database/runtime versions, commands, logs and artifacts. Test fresh install, activation, setup idempotency, API permissions, role/location denial, retry/replay, transaction rollback, importer boundaries, responsive/PWA behavior and relevant regression paths as applicable.
 
-Record exact commands, logs, schema fingerprints, snapshots, hashes and artifacts. Never weaken assertions. Report PASS/FAIL/BLOCKED/NOT RUN separately.
+For the intelligent technology layer, test:
+- HMAC signature canonicalization, timestamp expiry, nonce replay rejection, idempotency and malformed/oversized payload rejection;
+- worker route authentication, strict method/path allowlists and secret absence from logs;
+- Workflow retry/resume behavior and bounded steps;
+- D1 migrations, unique constraints, state retention, safe query limits and no storage of sensitive business PII;
+- WordPress REST bridge authorization, active profile and branch scope, read/stage-only behavior and explicit prohibition of direct ERP database access;
+- strict denial of autonomous POS release, stock movement, journal posting, payroll approval and payment operations.
+
+Preserve the existing Daily POS final release authority: only the assigned Branch Manager can release the staged Daily POS import. Keep Daily POS, Product Master and Receiving import workflows separate. Do not create synthetic transactions in production.
+
+Do not auto-create unapproved schema or change legacy HR/payroll structures. Payroll and private HR document tests use synthetic data only and remain fail-closed on missing approved inputs.
+
+Never weaken assertions, skip security scans or describe a test that did not run as PASS. Report PASS, FAIL, BLOCKED, NOT RUN and OWNER INPUT REQUIRED separately.
 """
