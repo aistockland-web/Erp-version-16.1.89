@@ -114,7 +114,7 @@ test("query strings are rejected as unsigned input", async () => {
     erp_job_id: "job_00001",
     operation: "ERP_REPORT_READ",
   });
-  const queryRequest = new Request(\`\${original.url}?branch=other\`, {
+  const queryRequest = new Request(original.url + "?branch=other", {
     method: "POST",
     headers: original.headers,
     body: await original.clone().text(),
