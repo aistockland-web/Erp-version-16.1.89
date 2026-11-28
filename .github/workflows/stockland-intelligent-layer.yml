@@ -51,3 +51,29 @@ jobs:
 
       - name: Bundle Worker without deploying
         run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+
+  wordpress-readonly-bridge:
+    name: WordPress read-only bridge contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: none
+
+      - name: Lint the exact 16.2.18 REST controller
+        run: php -l src/stockland-erp-app/includes/rest/class-rest-app.php
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify least-privilege read-only agent route contract
+        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py
