@@ -7,6 +7,7 @@ on:
       - 'scripts/release/security/**'
       - 'scripts/release/e2e/**'
       - 'scripts/release/tests/**'
+      - 'docs/engineering/**'
       - '.github/workflows/master-installer-security-gates.yml'
   push:
     branches: ['delivery/**']
@@ -15,6 +16,7 @@ on:
       - 'scripts/release/security/**'
       - 'scripts/release/e2e/**'
       - 'scripts/release/tests/**'
+      - 'docs/engineering/**'
       - '.github/workflows/master-installer-security-gates.yml'
   workflow_dispatch:
 
