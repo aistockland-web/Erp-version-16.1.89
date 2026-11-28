@@ -1,3 +1,53 @@
+# CURRENT OWNER ENGINEERING DIRECTIVE — STOCKLAND ERP 16.2.18 (2026-11-28)
+
+This dated directive supersedes conflicting historical version-selection, execution-environment, and release-governance instructions elsewhere in this file. Preserve older notes as history; do not treat them as the active scope.
+
+## Active product and source
+
+- The only active product target is the existing **Stockland Ethiopia ERP 16.2.18**.
+- Keep the displayed/product version at **16.2.18** throughout this maintenance and completion work. Do not create a 16.2.19 line or restart from a historical 16.2.13/16.2.15 target.
+- The canonical source branch is `delivery/stockland-full-erp-completion-2026-11-11`. Use a dedicated working branch and PR for coherent changes.
+- Do not use Codespaces. Use repository source, GitHub Actions, and disposable CI environments.
+- Preserve the existing single WordPress ERP plugin, product modules, role/location authority, approval behavior, inventory identity, ledger/PLEDGER/GL history, and data compatibility. Do not start a separate application or split core modules into competing products.
+
+## Immutable verified 16.2.18 reference installer
+
+The Owner-supplied and previously verified reference artifact is:
+
+- Workflow: [#45048006970](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/45048006970)
+- Artifact ID: `14764621822`
+- Inner installer: `STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip`
+- Inner SHA-256: `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`
+- Outer Actions-artifact ZIP SHA-256: `051535659f6ede6f829dc10eb43845fb66cf356ed3a495b2300572244c420879`
+- Its 127 manifest-listed payload files were independently verified 127/127, with ZIP integrity and source receipt checks passing.
+- This exact byte package is an immutable reference/rollback artifact. Never rewrite its checksum, replace its bytes, or describe a different package as this same artifact.
+
+A subsequent 16.2.18 maintenance build is still product version **16.2.18**, but its bytes must receive a new SHA-256 and a new artifact identity. A SHA-256 identifies one exact file; it is not a version number and must never be edited to make different bytes appear identical.
+
+## Exact-current-source build rule
+
+The active canonical branch advanced after the reference artifact. The source tree contains a root ZIP sidecar value `401d55d7...`, while a later Actions build on parent commit `aa370d81f6b5c51c6ef9e70dea04cbed634f00f2` published a different installer (artifact `15252049935`, inner SHA-256 `8301f8c5d9043a31a97fc8bc0cf254971bad2a822969c4a7fa24c78e9fa0e832`). Neither is the Owner-supplied `54d510...` reference file, and neither is automatically the package for a later canonical commit.
+
+For every new build:
+1. Build from the exact Git checkout being evaluated; do not reuse an artifact from a parent commit or PR head.
+2. Let the repository's deterministic builder update the embedded source commit and manifest from that checkout.
+3. Verify the inner installer ZIP CRC, exact manifest file inventory/hashes, sidecar SHA-256, build receipt source commit, and outer Actions-artifact ZIP separately.
+4. Publish and identify the Actions artifact only after the required workflow has passed on that exact source commit.
+5. Keep the original `54d510...` reference artifact available; a new 16.2.18 maintenance build gets its own digest and artifact link.
+6. Do not claim a formal GitHub Release until the exact-source package and checks pass. Do not install or deploy to the live site as part of a source/package build.
+
+The master-installer workflow includes `docs/engineering/**` in its path filters. This directory is the controlled location for current engineering instructions and release receipts. A docs-only merge is not an application code fix; it is useful only when it causes the exact current checkout to be rebuilt and its provenance to be verified.
+
+## Legal-localization execution boundary
+
+The Owner has stated that the final clean Ethiopian payroll/legal analysis and its supporting evidence have already been supplied for this project. Treat that bundle as an existing project input; do not introduce another general legal-signoff ceremony or use a payroll-specific item to block unrelated ERP modules. When changing payroll/statutory logic, use the actual supplied analysis/evidence and its effective dates; do not invent or infer tax, pension, allowance, or withholding values from stale code comments or historical package notes. Preserve module-specific technical validation and correct payroll/data security controls.
+
+## Execution expectation
+
+Proceed as the engineering implementer: inspect the complete relevant source and existing evidence, fix identified in-scope defects, add regression coverage, commit coherent changes to a dedicated branch, open/update the PR, run GitHub verification, correct failures, and publish the exact verified 16.2.18 installer artifact/release. Do not stop for repeated administrative acceptance questions already settled by the Owner. Report genuine technical failures and connector limitations accurately. No production installation, live-data mutation, or hosting deployment is implied by authority to build and publish a GitHub release.
+
+---
+
 # Stockland Ethiopia ERP — Master Engineering Order
 
 **Current engineering record:** [Dual-Version Codespaces and WordPress E2E Execution — 11 November 2026](https://app.notion.com/p/4156db0f767e81458a0edb560a998e53)
