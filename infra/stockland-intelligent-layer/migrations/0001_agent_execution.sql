@@ -10,7 +10,17 @@ CREATE TABLE IF NOT EXISTS workflow_requests (
   request_hash TEXT NOT NULL,
   workflow_instance_id TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL CHECK (
-    status IN ('ACCEPTED', 'WAITING_FOR_ERP_BRIDGE', 'FAILED_TO_START', 'COMPLETED')
+    status IN (
+      'ACCEPTED',
+      'WAITING_FOR_ERP_BRIDGE',
+      'FAILED_TO_START',
+      'BRIDGE_NOT_CONFIGURED',
+      'BRIDGE_AUTH_REQUIRED',
+      'BRIDGE_REJECTED',
+      'BRIDGE_INVALID_RESPONSE',
+      'FAILED',
+      'COMPLETED'
+    )
   ),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
