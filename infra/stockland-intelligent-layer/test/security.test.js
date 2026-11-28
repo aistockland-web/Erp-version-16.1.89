@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   canonicalRequest,
+  readRequestBodyLimited,
   safeEqualHex,
   sha256Hex,
   signCanonicalRequest,
@@ -146,4 +147,14 @@ test("hex signature comparison rejects malformed and mismatched values", () => {
   assert.equal(safeEqualHex("a".repeat(64), "a".repeat(64)), true);
   assert.equal(safeEqualHex("a".repeat(64), "b".repeat(64)), false);
   assert.equal(safeEqualHex("not-a-signature", "a".repeat(64)), false);
+});
+
+test("request body reader stops at the configured byte limit", async () => {
+  const oversized = new Request("https://worker.example/v1/dispatch", { method: "POST", body: "12345" });
+  const rejected = await readRequestBodyLimited(oversized, 4);
+  assert.deepEqual(rejected, { ok: false, reason: "request_too_large" });
+  const bounded = new Request("https://worker.example/v1/dispatch", { method: "POST", body: "1234" });
+  const accepted = await readRequestBodyLimited(bounded, 4);
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.rawBody, "1234");
 });
