@@ -330,6 +330,29 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			)
 		);
 		register_rest_route(
+			'stockland/v16',
+			'/agent/insights',
+			array(
+				'methods'             => 'GET',
+				'args'                => array(
+					'period'      => array(
+						'type'              => 'string',
+						'enum'              => array( '7d', '14d', '30d', 'mtd' ),
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'location_id' => array(
+						'type'              => 'integer',
+						'minimum'           => 1,
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'absint',
+					),
+				),
+				'callback'            => array( $this, 'agent_insights' ),
+				'permission_callback' => array( $this, 'can_use_agent_bridge' ),
+			)
+		);
+		register_rest_route(
 			self::NAMESPACE_V1,
 			'/app/operations/daily',
 			array(
@@ -3084,6 +3107,53 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				'source'       => 'CLOSED_RETAIL_SALES_ONLY',
 			)
 		);
+	}
+
+	/**
+	 * Restricts the agent bridge to a specifically provisioned read-only service account.
+	 *
+	 * The custom capability is not granted to any role by this implementation. An Owner
+	 * must assign it to a dedicated WordPress Application Password user with an active
+	 * Stockland ERP profile and only the intended location scope.
+	 *
+	 * @return bool Whether the current service account may use the read-only agent bridge.
+	 */
+	public function can_use_agent_bridge() {
+		if ( ! is_user_logged_in() || ! current_user_can( 'stockland_use_agent_bridge' ) ) {
+			return false;
+		}
+		return true === Stockland_Authority::assert_profile();
+	}
+
+	/**
+	 * Returns an aggregate-only insight pack for a provisioned agent service account.
+	 *
+	 * It reuses the existing dashboard query and therefore the existing ERP profile and
+	 * branch/location scope. Individual sale records and their identifiers are removed.
+	 *
+	 * @param WP_REST_Request $request Period and optional location filter.
+	 * @return WP_REST_Response|WP_Error Aggregate-only, scoped insights or an error.
+	 */
+	public function agent_insights( WP_REST_Request $request ) {
+		$insights = $this->dashboard_insights( $request );
+		if ( is_wp_error( $insights ) ) {
+			return $insights;
+		}
+
+		$data = $insights instanceof WP_REST_Response ? $insights->get_data() : $insights;
+		if ( ! is_array( $data ) ) {
+			return new WP_Error( 'agent_insights_unavailable', 'Authorized ERP insights could not be materialized.', array( 'status' => 503 ) );
+		}
+
+		unset( $data['recent_sales'] );
+		$data['agent_contract'] = array(
+			'version' => 1,
+			'mode'    => 'READ_ONLY_AGGREGATES',
+			'source'  => 'CLOSED_RETAIL_SALES_ONLY',
+		);
+		$data['generated_at'] = current_time( 'c' );
+
+		return rest_ensure_response( $data );
 	}
 
 	/**
