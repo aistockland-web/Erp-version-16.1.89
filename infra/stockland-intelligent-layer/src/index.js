@@ -1,5 +1,6 @@
 import {
   MAX_REQUEST_BYTES,
+  readRequestBodyLimited,
   sha256Hex,
   validateDispatchPayload,
   verifySignedRequest,
@@ -24,22 +25,34 @@ export default {
     }
     if (url.search) return json({ error: "query_not_allowed" }, 400);
 
-    const contentLength = Number(request.headers.get("content-length") || "0");
     const maximum = Number(env.MAX_REQUEST_BYTES || MAX_REQUEST_BYTES);
-    if (Number.isFinite(contentLength) && contentLength > maximum) {
-      return json({ error: "request_too_large" }, 413);
+    const maxBytes = Number.isSafeInteger(maximum) && maximum > 0
+      ? maximum
+      : MAX_REQUEST_BYTES;
+    const contentLengthHeader = request.headers.get("content-length");
+    if (contentLengthHeader !== null) {
+      if (!/^[0-9]+$/.test(contentLengthHeader)) {
+        return json({ error: "invalid_content_length" }, 400);
+      }
+      if (Number(contentLengthHeader) > maxBytes) {
+        return json({ error: "request_too_large" }, 413);
+      }
     }
+
     if (!env.AUTH_SECRET || !env.DB || !env.AGENT_WORKFLOW) {
       return json({ error: "service_not_configured" }, 503);
     }
 
-    const rawBody = await request.clone().text();
-    if (new TextEncoder().encode(rawBody).byteLength > maximum) {
-      return json({ error: "request_too_large" }, 413);
+    const bodyResult = await readRequestBodyLimited(request, maxBytes);
+    if (!bodyResult.ok) {
+      const status = bodyResult.reason === "request_too_large" ? 413 : 400;
+      return json({ error: bodyResult.reason }, status);
     }
+    const rawBody = bodyResult.rawBody;
 
     const signed = await verifySignedRequest(request, env.AUTH_SECRET, {
       maxSkewSeconds: Number(env.SIGNATURE_MAX_SKEW_SECONDS || 300),
+      rawBody,
     });
     if (!signed.ok) {
       return json({ error: "unauthorized", reason: signed.reason }, 401);
