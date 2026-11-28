@@ -60,7 +60,7 @@ export function safeEqualHex(left, right) {
 }
 
 export async function readRequestBodyLimited(request, maxBytes) {
-  const stream = request.clone().body;
+  const stream = request.body;
   if (!stream) return { ok: true, rawBody: "" };
 
   const reader = stream.getReader();
