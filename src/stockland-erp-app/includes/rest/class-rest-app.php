@@ -3125,7 +3125,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	 * @return bool|WP_Error Whether the request has a fresh, valid HMAC and nonce.
 	 */
 	private function verify_agent_bridge_signature( WP_REST_Request $request ) {
-		$secret = defined( 'STOCKLAND_AGENT_BRIDGE_SECRET' ) ? (string) STOCKLAND_AGENT_BRIDGE_SECRET : '';
+		$secret = defined( 'STOCKLAND_AGENT_BRIDGE_SECRET' ) ? (string) STOCKLAND_AGENT_BRIDGE_SECRET : (string) getenv( 'STOCKLAND_AGENT_BRIDGE_SECRET' );
 		if ( strlen( $secret ) < 32 ) {
 			return new WP_Error( 'agent_bridge_not_configured', 'The Stockland agent bridge signature secret is not configured.', array( 'status' => 503 ) );
 		}
