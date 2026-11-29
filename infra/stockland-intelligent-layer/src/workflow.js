@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
-import { buildInsightsUrl, isSafeInsightsPayload } from "./bridge-contract.js";
+import { buildInsightsUrl, isSafeInsightsPayload } from "./security.js";
 
 /**
  * Executes only operations with an explicit, read-only bridge contract.
@@ -151,37 +151,6 @@ async function readBoundedResponse(response, maximumBytes) {
   } catch {
     return { ok: false };
   }
-}
-
-function isSafeInsightsPayload(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-
-  const allowed = [
-    "agent_contract",
-    "branches",
-    "categories",
-    "filters",
-    "generated_at",
-    "range",
-    "source",
-    "trend",
-  ];
-  if (Object.keys(value).some((key) => !allowed.includes(key))) return false;
-  if (
-    !value.agent_contract ||
-    value.agent_contract.version !== 1 ||
-    value.agent_contract.mode !== "READ_ONLY_AGGREGATES" ||
-    value.agent_contract.source !== "CLOSED_RETAIL_SALES_ONLY" ||
-    !Array.isArray(value.trend) ||
-    !Array.isArray(value.categories) ||
-    !Array.isArray(value.branches) ||
-    !value.range ||
-    !value.filters
-  ) return false;
-
-  return value.trend.length <= 31 &&
-    value.categories.length <= 8 &&
-    value.branches.length <= 12;
 }
 
 async function setRequestStatus(env, workflowId, status) {
