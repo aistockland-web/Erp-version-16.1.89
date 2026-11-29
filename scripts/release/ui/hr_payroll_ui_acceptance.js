@@ -37,7 +37,7 @@ const fail = (message) => {
       // The expected statutory fail-closed HTTP 409 is asserted against its
       // exact POST route by the response listener below. Chromium also emits a
       // generic "Failed to load resource" console error for that response.
-      if (/409 \\(Conflict\\)/.test(message.text())) return;
+      if (message.text().includes('409 (Conflict)')) return;
       fail('browser console error: ' + message.text());
     });
     page.on('requestfailed', (request) => {
