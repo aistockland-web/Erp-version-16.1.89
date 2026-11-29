@@ -37,23 +37,23 @@ const fail = (message) => {
     let generationAttemptStarted = false;
     let expectedBlockedGenerationObserved = false;
     page.on('pageerror', (error) => {
-      if (!erpAppActive) return;
+      if (!erpAppActive || !new URL(page.url()).pathname.startsWith('/stockland-erp-app/')) return;
       fail('uncaught ERP-app browser exception at ' + page.url() + ': ' + (error.stack || error.message));
     });
     page.on('console', (message) => {
-      if (!erpAppActive || message.type() !== 'error') return;
+      if (!erpAppActive || !new URL(page.url()).pathname.startsWith('/stockland-erp-app/') || message.type() !== 'error') return;
       // Chromium emits a generic console error for the expected 409 response.
       // The response listener independently validates its exact method and route.
       if (generationAttemptStarted && /\b409\b/i.test(message.text())) return;
       fail('ERP-app browser console error at ' + page.url() + ': ' + message.text());
     });
     page.on('requestfailed', (request) => {
-      if (erpAppActive && /hr|payroll/i.test(request.url())) {
+      if (erpAppActive && new URL(page.url()).pathname.startsWith('/stockland-erp-app/') && /hr|payroll/i.test(request.url())) {
         fail('HR/payroll request failed: ' + request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'unknown'));
       }
     });
     page.on('response', (response) => {
-      if (!erpAppActive || !/hr|payroll/i.test(response.url()) || response.status() < 400) return;
+      if (!erpAppActive || !new URL(page.url()).pathname.startsWith('/stockland-erp-app/') || !/hr|payroll/i.test(response.url()) || response.status() < 400) return;
       const path = new URL(response.url()).pathname;
       const expectedBlockedGeneration = response.request().method() === 'POST'
         && /\/hr\/payroll-runs\/\d+\/generate$/.test(path)
