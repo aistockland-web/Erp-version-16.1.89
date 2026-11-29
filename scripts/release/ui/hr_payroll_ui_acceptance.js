@@ -63,6 +63,43 @@ const fail = (message) => {
     const hrEntry = page.locator('[data-view="hr"]:visible').first();
     if (!(await hrEntry.count())) throw new Error('enabled HR navigation/action is not visible after the schema E2E');
     await hrEntry.click();
+    await page.waitForTimeout(2500);
+    const uiDiagnostic = await page.evaluate(async () => {
+      const app = window.StocklandApp || {};
+      const content = document.querySelector('#sl-content .sl-content-inner');
+      const apiBaseValue = String(app.api_v16 || String(app.api || '').replace(/\\/v1\\/?$/, '/v16'));
+      let setup = { error: 'REST base unavailable' };
+      try {
+        const apiBase = new URL(apiBaseValue, window.location.href);
+        apiBase.pathname = apiBase.pathname.replace(/\\/+$/, '') + '/setup/status';
+        const response = await fetch(apiBase.href, {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { 'X-WP-Nonce': String(app.nonce || '') },
+          cache: 'no-store'
+        });
+        const raw = await response.text();
+        let data = null;
+        try { data = JSON.parse(raw); } catch (_error) {}
+        setup = { url: apiBase.href, http: response.status, data, raw: raw.slice(0, 1200) };
+      } catch (error) {
+        setup = { error: String(error && error.message || error) };
+      }
+      return {
+        view: document.body.getAttribute('data-sl-view'),
+        pending: !!document.querySelector('[data-hr-schema-pending-page]'),
+        hrRoot: !!document.querySelector('#hrPage'),
+        content: String(content?.innerText || '').slice(0, 2400),
+        setup
+      };
+    });
+    console.log('HR UI BOOT DIAGNOSTIC ' + JSON.stringify(uiDiagnostic));
+    if (uiDiagnostic.pending) {
+      throw new Error('HR lifecycle remains behind its schema gate after S16: ' + JSON.stringify(uiDiagnostic.setup));
+    }
+    if (!uiDiagnostic.hrRoot) {
+      throw new Error('HR view did not render #hrPage after S16: ' + JSON.stringify(uiDiagnostic));
+    }
     await page.waitForFunction(() => {
       const text = document.querySelector('#hrPage')?.innerText || '';
       return text.includes('Frozen payroll runs & legal gate') || text.includes('HR & Payroll unavailable:');
