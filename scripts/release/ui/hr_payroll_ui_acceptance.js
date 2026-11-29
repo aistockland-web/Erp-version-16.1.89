@@ -31,9 +31,14 @@ const fail = (message) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
-    page.on('pageerror', (error) => fail('uncaught browser exception: ' + error.message));
+    page.on('pageerror', (error) => fail('uncaught browser exception: ' + (error.stack || error.message)));
     page.on('console', (message) => {
-      if (message.type() === 'error') fail('browser console error: ' + message.text());
+      if (message.type() !== 'error') return;
+      // The expected statutory fail-closed HTTP 409 is asserted against its
+      // exact POST route by the response listener below. Chromium also emits a
+      // generic "Failed to load resource" console error for that response.
+      if (/409 \\(Conflict\\)/.test(message.text())) return;
+      fail('browser console error: ' + message.text());
     });
     page.on('requestfailed', (request) => {
       if (/hr|payroll/i.test(request.url())) fail('HR/payroll request failed: ' + request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'unknown'));
