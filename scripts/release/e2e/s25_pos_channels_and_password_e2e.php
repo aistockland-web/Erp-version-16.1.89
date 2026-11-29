@@ -26,6 +26,10 @@ Stockland_Roles::sync_roles();
 $mk = call( 'POST', '/products', array( 'sku' => $SKU, 'product_name' => 'API Intake Shirt', 'category' => 'Tops', 'unit' => 'PCS', 'purchase_cost' => '200.00', 'retail_price' => '350.00', 'wholesale_price' => '300.00' ), $u['mg'] );
 $check( 'A1 test product exists', $ok_s( $mk ), (string) $mk[0] );
 
+// Opening stock at the branch (a real ledger movement) so the released sale has stock to relieve.
+$seed = Stockland_Ledger::record( $branch, $SKU, 'ADJUSTMENT', 10, 'E2E_SEED', 'S25-' . $run, $today, $u['mg'], 'S25-' . $run . '-1' );
+$check( 'A2 opening stock of 10 recorded at the branch', false !== $seed && 10.0 === (float) qv( "SELECT COALESCE(SUM(physical_qty),0) FROM {$p}balances WHERE sku='$SKU' AND location_id=$branch" ) );
+
 // ---------- registry: new patterns ----------
 $cat   = call( 'GET', '/pos-integrations/adapters', array(), $bm4 );
 $codes = array_column( (array) ( $cat[1]['connection_patterns'] ?? array() ), 'code' );
@@ -52,7 +56,7 @@ $payload = array(
 		array( 'receipt_no' => 'R-' . $run . '-2', 'sku' => $SKU, 'qty' => 1, 'unit_price' => 350, 'line_total' => 350, 'vat_amount' => 45.65 ),
 	),
 );
-$stock0 = (float) qv( "SELECT COALESCE(SUM(physical_qty),0) FROM {$p}balances WHERE sku='$SKU'" );
+$stock0 = (float) qv( "SELECT COALESCE(SUM(physical_qty),0) FROM {$p}balances WHERE sku='$SKU'" );  // 10
 $jobs0  = (int) qv( "SELECT COUNT(*) FROM {$p}import_jobs WHERE import_type='DAILY_SALES'" );
 $api    = call( 'POST', '/import/daily-sales/api', $payload, $se4 );
 $job    = (int) ( $api[1]['job_id'] ?? 0 );
@@ -67,6 +71,22 @@ $aud = (int) qv( "SELECT COUNT(*) FROM {$p}audit_logs WHERE action='DAILY_POS_IN
 $check( 'C6 the intake channel is in the audit chain', $aud >= 1, (string) $aud );
 $rel = call( 'POST', '/import/daily-sales/commit', array( 'job_id' => $job ), $se4 );
 $check( 'C7 a Sales Employee cannot release the API-staged job', ! $ok_s( $rel ), 'HTTP ' . $rel[0] );
+
+// ---------- server-side commit (WP-CLI worker, no HTTP time limit) ----------
+$wp  = 'wp --allow-root --path=' . escapeshellarg( ABSPATH );
+$cli = static function ( $cmd ) use ( $wp ) { $out = array(); exec( $wp . ' ' . $cmd . ' 2>&1', $out, $code ); return array( $code, implode( "\n", $out ) ); };
+$deny_cli = $cli( 'stockland import-commit ' . $job . ' --type=daily' );
+$check( 'G1 the CLI refuses to release without an acting ERP user', 0 !== $deny_cli[0] && false !== stripos( $deny_cli[1], '--user' ), $deny_cli[1] );
+$se_cli = $cli( 'stockland import-commit ' . $job . ' --type=daily --user=' . $se4 );
+$check( 'G2 a Sales Employee cannot release through the CLI either (same authority rules)', 0 !== $se_cli[0] && 'POSTED' !== qv( "SELECT status FROM {$p}import_jobs WHERE id=$job" ), substr( $se_cli[1], 0, 200 ) );
+$bm_cli = $cli( 'stockland import-commit ' . $job . ' --type=daily --user=' . $bm4 );
+$jst    = (string) qv( "SELECT status FROM {$p}import_jobs WHERE id=$job" );
+$check( 'G3 the Branch Manager releases the API-staged job through the server-side worker', 0 === $bm_cli[0] && 'POSTED' === $jst, $jst . ' ' . substr( $bm_cli[1], -260 ) );
+$check( 'G4 the sale lines exist and stock moved by 3 units', 2 <= (int) qv( "SELECT COUNT(*) FROM {$p}sales WHERE external_receipt_no LIKE 'R-$run-%'" ) && abs( (float) qv( "SELECT COALESCE(SUM(physical_qty),0) FROM {$p}balances WHERE sku='$SKU'" ) - ( $stock0 - 3 ) ) < 0.005, (string) qv( "SELECT COALESCE(SUM(physical_qty),0) FROM {$p}balances WHERE sku='$SKU'" ) );
+$again_cli = $cli( 'stockland import-commit ' . $job . ' --type=daily --user=' . $bm4 );
+$check( 'G5 re-running the worker on a posted job is a safe no-op', 0 === $again_cli[0] && 2 <= (int) qv( "SELECT COUNT(*) FROM {$p}sales WHERE external_receipt_no LIKE 'R-$run-%'" ) && 2 === (int) qv( "SELECT COUNT(*) FROM {$p}sales WHERE external_receipt_no LIKE 'R-$run-%'" ), substr( $again_cli[1], -200 ) );
+$h = $cli( 'stockland health' );
+$check( 'G6 wp stockland health verifies the audit chain', false !== strpos( $h[1], 'Audit chain: OK' ), substr( $h[1], 0, 200 ) );
 
 // ---------- API refusals ----------
 $neg = static function ( $label, $mut, $uid, $codes_ok = array( 400, 403, 409, 413 ) ) use ( $payload, $check ) {

@@ -25,7 +25,7 @@
     },
     "source_patch_sha256": "8c13190bb838a39b2d74f69a372d44c73d1f560616642ce1a36ecf27d7edcdde",
     "fresh_install_ddl_patch_sha256": "104b9b28bb20105dc282b11c17982633c5ff5b8e1d34a299f1adc29bec608fbc",
-    "canonical_source_commit": "4c74175badaafc87f88f97933ebd7123b18291e2",
+    "canonical_source_commit": "827bc9a9b3e93d96d0f112e25d740e8e758aa4af",
     "github_release_id": null,
     "provenance_note": "The canonical editable source is maintained in the repository. canonical_source_commit records the exact Git checkout used for this build (the pull-request merge commit in PR verification). The one-pack installer is deterministically generated from that checkout; CI records the workflow run, artifact ID and independently verifiable SHA-256. A GitHub Release/tag is not claimed unless a release ID is separately recorded."
   },
@@ -50,7 +50,7 @@
     "approval_note": "24-document payload integrity was verified, but the HR Resource Pack Acceptance Register (26 Oct 2026) records the materials as drafts pending Owner, process-owner and professional review. File integrity is not business-policy or legal approval."
   },
   "file_inventory": {
-    "count": 127,
+    "count": 128,
     "manifest_excludes_itself": true,
     "files": [
       {
@@ -95,8 +95,8 @@
       },
       {
         "path": "assets/app.js",
-        "bytes": 618732,
-        "sha256": "a32a898fb5bbdf549f15d3a85c9d5c8b12a262c111cfa10d837df0a5db9bd85b"
+        "bytes": 618771,
+        "sha256": "805ccad6e43d473005adea85ccb97ba10104460a4df8f32ed465abd5909f50e0"
       },
       {
         "path": "assets/app.min.css",
@@ -279,6 +279,11 @@
         "sha256": "bf6ffd2df4520dff063a6deb0f768d40c8bada837b70510b2ea29532c143e3e2"
       },
       {
+        "path": "includes/class-stockland-cli.php",
+        "bytes": 4666,
+        "sha256": "c8912ef2c3e659d355c4d8821bac98a89e1d1826760834ea18449b039a7fecb0"
+      },
+      {
         "path": "includes/class-stockland-csv.php",
         "bytes": 5819,
         "sha256": "15a354625f065562289fccec73f163789beb8817a4331ea2b856d3193dcad527"
@@ -455,8 +460,8 @@
       },
       {
         "path": "includes/rest/class-rest-import-v16.php",
-        "bytes": 171123,
-        "sha256": "7cee633d2fb42a847f481b9ceb619f1c04a965556f4b103cc95f5a0d67d43856"
+        "bytes": 171596,
+        "sha256": "5db29677452d1f3676903aa80c8133df551860ef571a402271bcce05d03ac4c2"
       },
       {
         "path": "includes/rest/class-rest-inventory-report-v16.php",
@@ -665,8 +670,8 @@
       },
       {
         "path": "stockland-inventory.php",
-        "bytes": 13458,
-        "sha256": "d150834808e2861f431489810d3fa328fb0dbc86fa2cd21dd3736bd8ba10e0e9"
+        "bytes": 13530,
+        "sha256": "078bbe348ee51b6b1b3488d986409874d2dc3a0bbbbdd91e971fa92781dd297a"
       },
       {
         "path": "templates/Stockland_Master_Import_Template.xlsx",

@@ -877,6 +877,15 @@ class Stockland_REST_Import_V16 {
 	 */
 	private $api_upload = null;
 
+	/**
+	 * Product Master commit chunk size; filterable for servers without shared-host limits.
+	 *
+	 * @return int
+	 */
+	private function product_chunk() {
+		return max( 10, min( 2000, (int) apply_filters( 'stockland_import_product_chunk', self::PRODUCT_CHUNK ) ) );
+	}
+
 	private function uploaded_file( $key = 'file', $allow_csv = false ) {
 		if ( is_array( $this->api_upload ) ) {
 			return $this->api_upload;
@@ -1646,7 +1655,8 @@ class Stockland_REST_Import_V16 {
 		if ( ! $lock['ok'] ) {
 			return $this->deny( 'busy', 'Another operation is already processing this branch/date.', 409 );
 		}
-		$chunk  = self::DAILY_CHUNK;
+		// Shared hosting keeps the small default; a server with real limits may raise it (10..2000) via this filter.
+		$chunk  = max( 10, min( 2000, (int) apply_filters( 'stockland_import_daily_chunk', self::DAILY_CHUNK ) ) );
 		$offset = (int) $job['processed_rows'];
 		$rows   = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number LIMIT %d", $rows_table, $id, $chunk ), ARRAY_A );
 		if ( empty( $rows ) ) {
@@ -2804,20 +2814,20 @@ class Stockland_REST_Import_V16 {
 				} else {
 					$rows[] = $candidate;
 				}
-				if ( count( $rows ) >= self::PRODUCT_CHUNK ) {
+				if ( count( $rows ) >= $this->product_chunk() ) {
 					break;
 				}
 			}
-			if ( count( $rows ) < self::PRODUCT_CHUNK ) {
+			if ( count( $rows ) < $this->product_chunk() ) {
 				foreach ( $variant_rows as $candidate ) {
 					$rows[] = $candidate;
-					if ( count( $rows ) >= self::PRODUCT_CHUNK ) {
+					if ( count( $rows ) >= $this->product_chunk() ) {
 						break;
 					}
 				}
 			}
 			if ( empty( $rows ) ) {
-				$rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, self::PRODUCT_CHUNK ), ARRAY_A );
+				$rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, $this->product_chunk() ), ARRAY_A );
 			}
 			if ( empty( $rows ) ) {
 				Stockland_DB::update_record(
