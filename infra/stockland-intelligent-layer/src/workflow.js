@@ -1,4 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
+import { buildInsightsUrl, isSafeInsightsPayload } from "./bridge-contract.js";
 
 /**
  * Executes only operations with an explicit, read-only bridge contract.
@@ -109,27 +110,6 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
       insights: insights.payload,
     };
   }
-}
-
-function buildInsightsUrl(baseUrl) {
-  const base = new URL(baseUrl);
-  if (
-    base.protocol !== "https:" ||
-    base.username ||
-    base.password ||
-    base.search ||
-    base.hash
-  ) {
-    throw new Error("ERP bridge base URL must be a clean HTTPS URL.");
-  }
-
-  const rootPath = base.pathname.replace(/\/+$/, "");
-  const endpoint = new URL(
-    rootPath + "/wp-json/stockland/v16/agent/insights",
-    base.origin,
-  );
-  endpoint.searchParams.set("period", "7d");
-  return endpoint.toString();
 }
 
 async function readBoundedResponse(response, maximumBytes) {
