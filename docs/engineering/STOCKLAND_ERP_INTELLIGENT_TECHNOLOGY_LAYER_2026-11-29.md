@@ -353,3 +353,15 @@ The controlling Notion pages were searched and read. The workspace's previously 
 **Notion record:** The controlling Notion decisions were fetched and reviewed, but the workspace currently prevents creation/appending of a durable execution block due its block quota. This repository plan is being used as the execution record until that quota is resolved.
 
 **Status before implementation:** IN PROGRESS — exact-head lockfile bootstrap job committed; generated lockfile not yet reviewed or committed; final `npm ci` gate NOT RUN.
+
+
+### Execution update — deterministic Worker dependency lock
+
+- The exact-branch bootstrap checkout was `295a356290fb336404d65017b2841db094ed9ef6`; its source-tree SHA was `178975bca0fcbcf4be9d324abd8ee23533f2e240`.
+- Node/npm used by the generator: Node `v22.23.5`, npm `10.9.9`.
+- Generated `package-lock.json`: lockfile format v3, 134 package records, Wrangler remains exactly `4.169.0`, file size 68,474 bytes, SHA-256 `b0c16546c7eab4c75b60e3eaa370de09ff64793a5a7b2db618e234bf9f63cb6b`.
+- Exact-source bootstrap workflow [run 46232441351](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232441351) passed the generated-lockfile clean install (`npm ci`), Worker tests, Wrangler type generation, local D1 migration, and dry-run bundle. The job also committed the generated file to this isolated branch; commit `330ce8ffea25d5da66e2824badfaf18acdc9dbff` (`build: lock Worker dependency graph [skip ci]`).
+- Artifact `15298302195` contains the exact lockfile and source receipt; outer artifact SHA-256 `48f632bdf8728909f09d5446f8ac7594c47fa2696d224d96bbb636202f7e9534`.
+- The temporary lockfile bootstrap job is being removed now. The permanent Worker CI install step will use `npm ci` against the committed lockfile.
+- Final exact-head CI after removing the bootstrap job and switching the permanent workflow to `npm ci`: **PENDING**.
+- No deployment, resource creation, secret provisioning, production data access, or protected installer modification occurred.
