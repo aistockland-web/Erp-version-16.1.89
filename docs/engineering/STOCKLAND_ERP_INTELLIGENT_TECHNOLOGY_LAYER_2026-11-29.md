@@ -374,3 +374,32 @@ The controlling Notion pages were searched and read. The workspace's previously 
 - During the final workflow review, an escaped expression was found in the concurrency group: `\${{ github.event.pull_request.number || github.ref }}`. That made the group literal rather than PR-specific and could cause unrelated runs to cancel one another. The final workflow commit will correct it to a real GitHub Actions expression, `${{ github.event.pull_request.number || github.ref }}`.
 - Current pre-fix source head: `561b69b40f02523bfe1f55f04a83082008a493f6`.
 - Final exact-head verification after the concurrency correction: **PENDING**.
+
+
+## Exact-head verification — 29 November 2026
+
+**Tested PR head:** `1dbcbfa1b9d8aa6597428d2a75318e2781a9e728`  
+**Canonical base:** `delivery/stockland-full-erp-completion-2026-11-11` at `b61cd19614a64194cc46e89a60d968f6b6695e7e`  
+**PR:** [#164](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164), open, Draft, unmerged.
+
+All exact-head workflows associated with this PR head completed successfully:
+
+| Gate | Exact-head run | Result |
+| --- | --- | --- |
+| Intelligent Layer | [46232675922](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232675922) | PASS — `npm ci`, 18 Worker tests, Wrangler types, local D1 migration and Worker dry-run |
+| Codex configuration | [46232676002](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232676002) | PASS |
+| Fail-closed security | [46232675917](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232675917) | PASS — PHP 8.3 and 8.4 |
+| Security/runtime | [46232675924](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232675924) | PASS — PHP 8.3 and 8.4 |
+| Master-installer WordPress verification | [46232675926](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46232675926) | PASS — five disposable WordPress/database/PHP jobs and Windows folder-agent contract; artifact publication SKIPPED for PR event |
+
+The signed read-only bridge integration passed in the five disposable WordPress/database/PHP jobs. The test covers valid HMAC, missing/expired/invalid signatures, replayed nonce, dedicated capability, active/inactive profile, in-scope/out-of-scope location, aggregate-only response with personal fields and `recent_sales` excluded, bounded nonce cleanup, and the PHP/Worker canonical HMAC vector. The test uses synthetic QA-only data.
+
+The final Worker workflow now uses the committed lockfile with `npm ci`. The concurrency group expression is valid and scoped to the PR number (or branch ref for push runs), preventing unrelated PR executions from sharing a literal group.
+
+The master-installer verification workflow builds a disposable test package from the PR checkout to exercise the existing install/upgrade test harness; it does not publish a PR installer artifact. The protected Owner-verified reference artifact `14764621822` and inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601` remain unchanged. The PR changed-file list contains no installer ZIP.
+
+**Disposition:** READ-ONLY INTELLIGENT LAYER BASELINE TESTED PASS. PR remains Draft and unmerged. This does not authorize deployment, credential provisioning, production installation, or business posting.
+
+**Remaining external prerequisites:** dedicated WordPress service account with active scoped ERP profile; one-user-only capability assignment; revocable Application Password; separate HMAC secrets in approved secret storage; owner-confirmed API-capable HTTPS host with Authorization-header preservation; and separate Cloudflare D1/Workflow resources. Cloudflare inventory remains 0 D1 and 0 Workflows; existing `erp` Worker remains asset-only. No secrets or resources were created.
+
+**Next target:** design and test a connector-gated document-intake contract only. Gmail/Drive source access and private file storage remain blocked until an approved Drive connector and an Owner-approved encrypted/private storage path are available. The existing Daily POS, Product Master, and Receiving staging paths remain distinct; no automatic release, commit, receipt, inventory movement, journal, payroll, payment, or payout is enabled.
