@@ -127,7 +127,7 @@ const fail = (message) => {
       if (initialText.includes(label)) pass('HR/payroll UI exposes ' + label);
       else fail('HR/payroll UI is missing section: ' + label);
     }
-    if (/Some HR\\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(initialText)) {
+    if (/Some HR\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(initialText)) {
       fail('one or more HR/payroll bootstrap endpoints failed for the ERP Management session');
     } else {
       pass('HR/payroll bootstrap loaded without access errors');
