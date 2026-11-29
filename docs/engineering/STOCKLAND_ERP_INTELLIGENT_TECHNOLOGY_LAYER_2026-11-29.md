@@ -457,3 +457,62 @@ Acceptance requirements:
 **Safety:** no production files/data, user mail, Drive content, personal/HR/customer/supplier data, OAuth credentials, secrets, private storage, Cloudflare resources or deployments. Do not alter the existing `erp` asset Worker. No change to POS/Product Master/Receiving business approval or posting behavior.
 
 **Status at target opening:** signed read-only insights integration PASS on exact head; document-intake connector execution BLOCKED by absent supported Drive connector and unapproved encrypted/private file storage; contract-only implementation NOT YET COMMITTED.
+
+
+### Execution result — connector-gated document-intake contract
+
+**Implementation code head:** `e6760e02bb85cd69372ed4da8601a2dbd95259d1`  
+**PR:** [#164](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164), still open and Draft.
+
+Committed target files:
+- `infra/stockland-intelligent-layer/contracts/document-intake.v1.json` — machine-readable, explicitly disabled contract.
+- `ci/qa/test_document_intake_contract.py` — nine static fail-closed tests covering source scope, explicit destination, all three existing ERP paths, inert Worker intake operation, content/PII exclusions and Owner gates.
+- `infra/stockland-intelligent-layer/README.md` — operational boundaries and enablement prerequisites.
+- `.github/workflows/stockland-intelligent-layer.yml` — runs both bridge and document-intake static contract tests on the feature branch and PR.
+- This plan — target opening and result record.
+
+Relevant commits:
+- Plan-first target record: `ccaa336fb321c125bd87986c2416782f13354f71`
+- Contract manifest: `bd1c3506e7bfa445ac286ec1eec52d474c394b4d`
+- Static test: `c53a3f4d6da4a745d2bd39b89084e8e5bf2e8060`
+- CI wiring: `700b4f83491b4b5a191f72a2a522e1121ecee93d`
+- Manifest format correction: `1a53940517413c49aacbaf2c5aeb1c4d010c443e`
+- README boundaries: `dc6420e3671607a51b70ea6a8089050e6ced85cc`
+- Test root-cause fix: `e6760e02bb85cd69372ed4da8601a2dbd95259d1`
+
+### Exact-head CI evidence on implementation head `e6760e02bb85cd69372ed4da8601a2dbd95259d1`
+
+| Gate | Run | Result |
+| --- | --- | --- |
+| Intelligent Layer, including Worker and both Python contract suites | [46234743131](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234743131) | PASS — 18 Worker tests; 20 Python tests; Wrangler types; local-only D1 migration; dry-run bundle |
+| Codex configuration | [46234743075](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234743075) | PASS |
+| PHP 8.3/8.4 security and runtime | [46234743157](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234743157) | PASS |
+| PHP 8.3/8.4 fail-closed security | [46234743096](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234743096) | PASS |
+| WordPress/database/PHP/browser/upgrade acceptance | [46234743107](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234743107) | PASS — all five disposable matrix jobs plus Windows branch-folder contract job |
+
+The first contract-test attempt, run [46234667062](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46234667062), exposed one test-only failure: the static receiving-route matcher used a double-escaped regex literal and did not match the actual PHP route string. The full job log was read. The test was corrected to match the repository's actual literal; no PHP business code was changed. The exact implementation-head rerun above passed all 20 Python tests.
+
+The five final WordPress matrix logs each independently confirm the signed read-only bridge tests passed: valid signature, expiry, missing/invalid signature, replayed nonce, dedicated capability, active profile, assigned-location scope, aggregate-only response, bounded nonce cleanup and PHP/Worker canonical HMAC parity. They also confirm the 16.2.18 synthetic procurement receipt and replay returned HTTP 200. MySQL 8's 16.2.13 pre-upgrade baseline section records the expected legacy receipt HTTP 500; the harness labels it as expected baseline behaviour, then the 16.2.18 post-upgrade path and snapshot/resilience checks pass. No failure was hidden or reclassified.
+
+The master-installer workflow's `Publish downloadable one-pack installer artifact` job was **SKIPPED** for this PR. Disposable test builds/evidence were not promoted. The protected Owner-verified installer artifact `14764621822` and digest `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601` remain the immutable reference; the PR changed-file list contains no installer ZIP.
+
+### Target disposition
+
+| Item | State |
+| --- | --- |
+| Signed read-only insights route and disposable integration | PASS |
+| Connector-gated document-intake contract and static regression tests | PASS |
+| Daily POS / Product Master / Receiving separation | PASS — contract matches existing routes and authorities |
+| Gmail ERP-runtime OAuth and Owner-approved label scope | NOT CONFIGURED |
+| Google Drive connector and Owner-approved folder scope | BLOCKED — no supported Drive connector in current tool inventory |
+| Owner-approved encrypted/private file storage, key rotation, recovery and encrypted backup | BLOCKED — not provisioned or approved |
+| Actual Gmail/Drive intake, attachment download, OCR or file parsing | NOT RUN / DISABLED |
+| Cloudflare D1/Workflow provisioning, secrets and deployment | NOT RUN — no provisioning authorized; account inventory will be rechecked before any future provisioning |
+| Live ERP / production data / production credentials | NOT ACCESSED |
+| PR merge, formal release, install or deployment | NOT PERFORMED |
+
+Remaining Owner-controlled prerequisites for the existing read-only Worker bridge are unchanged: a dedicated WordPress service user with an active scoped ERP profile/location; assignment of `stockland_use_agent_bridge` to that user only (never an existing role); its WordPress Application Password; matching inbound/outbound HMAC secrets in the supported WordPress environment and Cloudflare secret store; and separate Cloudflare D1/Workflow resources. No credential or resource was created.
+
+Document-intake enablement additionally requires Owner-approved Gmail labels and runtime OAuth, a supported Drive connector and folder scope, encrypted private storage plus key/recovery/backup controls, an explicit destination-selection UI and exact-head integration/security tests. Until then, no mailbox or Drive content is read and the Worker `INTAKE_VALIDATE` operation remains inert.
+
+**Next engineering target after this contract:** grounded read-only ERP intelligence beyond the existing aggregate insights route. It must be separately planned and must not add generic SQL/CRUD or business write capabilities.
