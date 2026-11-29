@@ -365,3 +365,12 @@ The controlling Notion pages were searched and read. The workspace's previously 
 - The temporary lockfile bootstrap job is being removed now. The permanent Worker CI install step will use `npm ci` against the committed lockfile.
 - Final exact-head CI after removing the bootstrap job and switching the permanent workflow to `npm ci`: **PENDING**.
 - No deployment, resource creation, secret provisioning, production data access, or protected installer modification occurred.
+
+
+### Execution update — lockfile finalization and workflow isolation
+
+- The lockfile is committed at `330ce8ffea25d5da66e2824badfaf18acdc9dbff`; the branch copy is 68,474 bytes, lockfile v3, 134 package records, and pins Wrangler `4.169.0`.
+- The temporary lockfile bootstrap job has been removed. The permanent Worker job now uses `npm ci --no-audit --no-fund`.
+- During the final workflow review, an escaped expression was found in the concurrency group: `\${{ github.event.pull_request.number || github.ref }}`. That made the group literal rather than PR-specific and could cause unrelated runs to cancel one another. The final workflow commit will correct it to a real GitHub Actions expression, `${{ github.event.pull_request.number || github.ref }}`.
+- Current pre-fix source head: `561b69b40f02523bfe1f55f04a83082008a493f6`.
+- Final exact-head verification after the concurrency correction: **PENDING**.
