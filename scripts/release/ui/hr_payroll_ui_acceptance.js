@@ -44,7 +44,7 @@ const fail = (message) => {
       if (!erpAppActive || message.type() !== 'error') return;
       // Chromium emits a generic console error for the expected 409 response.
       // The response listener independently validates its exact method and route.
-      if (generationAttemptStarted && /\\b409\\b/i.test(message.text())) return;
+      if (generationAttemptStarted && /\b409\b/i.test(message.text())) return;
       fail('ERP-app browser console error at ' + page.url() + ': ' + message.text());
     });
     page.on('requestfailed', (request) => {
@@ -56,7 +56,7 @@ const fail = (message) => {
       if (!erpAppActive || !/hr|payroll/i.test(response.url()) || response.status() < 400) return;
       const path = new URL(response.url()).pathname;
       const expectedBlockedGeneration = response.request().method() === 'POST'
-        && /\\/hr\\/payroll-runs\\/\\d+\\/generate$/.test(path)
+        && /\/hr\/payroll-runs\/\d+\/generate$/.test(path)
         && response.status() === 409;
       if (expectedBlockedGeneration) {
         expectedBlockedGenerationObserved = true;
