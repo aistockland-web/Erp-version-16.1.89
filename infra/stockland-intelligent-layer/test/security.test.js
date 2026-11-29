@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildInsightsUrl,
   canonicalRequest,
   readRequestBodyLimited,
   safeEqualHex,
   sha256Hex,
   signCanonicalRequest,
+  isSafeInsightsPayload,
   validateDispatchPayload,
   verifySignedRequest,
 } from "../src/security.js";
@@ -157,4 +159,60 @@ test("request body reader stops at the configured byte limit", async () => {
   const accepted = await readRequestBodyLimited(bounded, 4);
   assert.equal(accepted.ok, true);
   assert.equal(accepted.rawBody, "1234");
+});
+
+
+function safeAggregatePayload() {
+  return {
+    agent_contract: {
+      version: 1,
+      mode: "READ_ONLY_AGGREGATES",
+      source: "CLOSED_RETAIL_SALES_ONLY",
+    },
+    trend: [{ date: "2026-11-28", sales: 12450 }],
+    categories: [{ category: "Women", sales: 8000 }],
+    branches: [{ location_id: 4, location_name: "MEXICO BRANCH", sales: 12450 }],
+    range: { from: "2026-11-22", to: "2026-11-28", month_from: "2026-11-01" },
+    filters: { period: "7d", location_id: 0 },
+    source: "CLOSED_RETAIL_SALES_ONLY",
+    generated_at: "2026-11-29T06:00:00+03:00",
+  };
+}
+
+test("ERP bridge URL preserves WordPress subdirectory and forces HTTPS", () => {
+  assert.equal(
+    buildInsightsUrl("https://erp.example/stockland/"),
+    "https://erp.example/stockland/wp-json/stockland/v16/agent/insights?period=7d",
+  );
+  assert.throws(() => buildInsightsUrl("http://erp.example"));
+  assert.throws(() => buildInsightsUrl("https://user:pass@erp.example"));
+  assert.throws(() => buildInsightsUrl("https://erp.example?debug=1"));
+  assert.throws(() => buildInsightsUrl("https://erp.example/#fragment"));
+});
+
+test("ERP bridge accepts aggregate-only insight response", () => {
+  assert.equal(isSafeInsightsPayload(safeAggregatePayload()), true);
+});
+
+test("ERP bridge rejects individual transactions and private fields", () => {
+  const saleRows = safeAggregatePayload();
+  saleRows.recent_sales = [{ sale_id: "S-1", sales_total: 100 }];
+  assert.equal(isSafeInsightsPayload(saleRows), false);
+
+  const privateFields = safeAggregatePayload();
+  privateFields.employee_name = "private";
+  assert.equal(isSafeInsightsPayload(privateFields), false);
+});
+
+test("ERP bridge rejects invalid numbers and oversized aggregates", () => {
+  const invalidNumber = safeAggregatePayload();
+  invalidNumber.trend[0].sales = Number.NaN;
+  assert.equal(isSafeInsightsPayload(invalidNumber), false);
+
+  const oversized = safeAggregatePayload();
+  oversized.trend = Array.from({ length: 32 }, (_, index) => ({
+    date: "2026-11-" + String(index + 1).padStart(2, "0"),
+    sales: 0,
+  }));
+  assert.equal(isSafeInsightsPayload(oversized), false);
 });
