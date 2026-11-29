@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
-import { buildInsightsUrl, isSafeInsightsPayload } from "./security.js";
+import { buildInsightsUrl, canonicalBridgeRequest, isSafeInsightsPayload, sha256Hex, signCanonicalRequest } from "./security.js";
 
 /**
  * Executes only operations with an explicit, read-only bridge contract.
@@ -47,6 +47,24 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
         },
         async () => {
           const endpoint = buildInsightsUrl(this.env.ERP_BASE_URL);
+          if (!this.env.ERP_BRIDGE_HMAC_SECRET || this.env.ERP_BRIDGE_HMAC_SECRET.length < 32) {
+            return { terminal: "BRIDGE_NOT_CONFIGURED" };
+          }
+          const requestUrl = new URL(endpoint);
+          const timestamp = String(Math.floor(Date.now() / 1000));
+          const nonce = crypto.randomUUID().replace(/-/g, "");
+          const idempotencyKey = "report-" + workflowId.replace(/-/g, "");
+          const bodyHash = await sha256Hex("");
+          const canonical = canonicalBridgeRequest({
+            method: "GET",
+            pathname: requestUrl.pathname,
+            query: requestUrl.searchParams.toString(),
+            timestamp,
+            nonce,
+            idempotencyKey,
+            bodyHash,
+          });
+          const signature = await signCanonicalRequest(this.env.ERP_BRIDGE_HMAC_SECRET, canonical);
           const authorization = "Basic " + btoa(
             this.env.ERP_APP_USER + ":" + this.env.ERP_APP_PASSWORD,
           );
@@ -55,6 +73,10 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
             headers: {
               authorization,
               accept: "application/json",
+              "x-stockland-timestamp": timestamp,
+              "x-stockland-nonce": nonce,
+              "x-stockland-idempotency-key": idempotencyKey,
+              "x-stockland-signature": signature,
             },
             redirect: "manual",
           });
