@@ -202,3 +202,12 @@ These outcomes verify source and CI behavior only. They do not establish a produ
 ## Repository connector branch-scope correction
 
 During the response-contract test extraction, the GitHub file-creation connector placed two newly-created helper files on the repository default branch despite the supplied working-branch parameter. This was detected by comparing commit ancestry and verifying the PR branch did not contain those files. Both files were immediately deleted from the default branch; a read-back confirmed both paths are absent there. The final response-contract helpers and tests are now embedded in existing `src/security.js` and `test/security.test.js` files on the dedicated working branch. No ERP PHP source, installer ZIP, manifest, or production data was changed by this correction. The default branch history retains the add/delete commits; its current file tree no longer contains either helper file.
+
+
+## Two-way bridge authentication update
+
+The read-only Worker-to-WordPress call now uses both WordPress Application Password authentication and a separate HMAC-SHA256 request signature. The signed canonical fields are method, path, sorted query string, timestamp, nonce, idempotency key and SHA-256 body hash. WordPress checks a five-minute timestamp window, validates the signature with `STOCKLAND_AGENT_BRIDGE_SECRET`, atomically records each nonce in a uniquely named WordPress option, rejects replay and prunes at most 100 expired nonce entries per request. The Worker uses a separate `ERP_BRIDGE_HMAC_SECRET` secret; it is not the same value as the inbound `AUTH_SECRET` or the WordPress Application Password.
+
+The read-only service remains GET-only and returns aggregate retail insights. No HMAC or Application Password is configured in source or CI, and no credential has been created. WordPress service-account provisioning and secret placement remain separate owner-controlled setup steps.
+
+The current exact-head Worker/bridge CI run after this authentication update has not yet completed; only prior source-head results are valid evidence until the latest head passes again.
