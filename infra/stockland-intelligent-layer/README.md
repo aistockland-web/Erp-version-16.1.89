@@ -57,3 +57,17 @@ Set the matching STOCKLAND_AGENT_BRIDGE_SECRET constant in wp-config.php or the 
 ## Business safety
 
 The Worker cannot approve or post POS, receiving, inventory movements, transfers, finance journals, payroll, payout or payment transactions. Daily POS remains subject to the assigned Branch Manager's final release authority. The D1 database is not an ERP business ledger or source of truth.
+
+
+## Runtime retention and hosting compatibility
+
+- Worker ingress nonce records expire after 10 minutes. Each authenticated dispatch prunes at most 500 expired nonce rows.
+- D1 workflow metadata is non-authoritative. Each authenticated dispatch prunes at most 100 rows older than 30 days. The ERP remains authoritative for any user-visible job or business outcome.
+- Cloudflare Workflows retains successful instance state for one day and errored state for three days. This stays within the Workers Free three-day retention limit. The current ERP insights step retries at most twice with a 10-second exponential backoff and a 30-second step timeout; 401/403 and other permanent responses are terminal.
+- The D1 schema contains only opaque execution IDs, hashes, status and timestamps. It does not contain ERP sales, stock, finance, payroll, payment or personal records.
+
+WordPress Application Passwords are a WordPress core feature (introduced in WordPress 5.6). They authenticate REST requests with HTTP Basic Authentication and must be sent over HTTPS. The hosting path must preserve the `Authorization` header and permit server-to-server REST API requests. See the [WordPress REST authentication guide](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/) and [Application Passwords guide](https://developer.wordpress.org/advanced-administration/security/application-passwords/).
+
+**Hosting compatibility is a separate gate.** InfinityFree's own free-hosting support notice says its browser-security layer blocks automated inbound API clients, including WordPress REST API, cURL and third-party services. If the ERP origin is on that free-hosting service, the current Worker-to-WordPress bridge is not expected to work there unless the provider supplies a supported exception or the ERP uses a hosting route that officially permits authenticated REST requests. Do not try to bypass the browser-security challenge. See the [provider's API-access notice](https://forum.infinityfree.com/t/why-isnt-api-access-working-on-my-website/115198/1).
+
+No Application Password, HMAC secret, D1 database, Workflow resource or Worker deployment is created by this source project. The Owner must verify the real hosting path before provisioning any credentials.

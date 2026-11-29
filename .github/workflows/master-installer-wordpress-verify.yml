@@ -5,6 +5,8 @@ on:
     branches: ['delivery/stockland-full-erp-completion-2026-11-11']
     paths:
       - 'src/stockland-erp-app/**'
+      - 'ci/qa/agent_bridge_integration.php'
+      - 'ci/qa/test_intelligent_agent_bridge_contract.py'
       - 'scripts/release/**'
       - 'tools/stockland-pos-folder-agent/**'
       - 'STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip*'
@@ -14,6 +16,8 @@ on:
     branches: ['delivery/stockland-full-erp-completion-2026-11-11']
     paths:
       - 'src/stockland-erp-app/**'
+      - 'ci/qa/agent_bridge_integration.php'
+      - 'ci/qa/test_intelligent_agent_bridge_contract.py'
       - 'scripts/release/**'
       - 'tools/stockland-pos-folder-agent/**'
       - 'STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip*'
@@ -179,6 +183,11 @@ jobs:
           STOCKLAND_DISPOSABLE_DB_NAME: "wp"
           STOCKLAND_DISPOSABLE_DB_HOST: "127.0.0.1"
         run: bash scripts/release/verify_master_installer.sh /tmp/wp "$PWD/STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip"
+
+      - name: Signed read-only agent bridge integration — disposable site only
+        env:
+          STOCKLAND_DISPOSABLE_SITE: "yes"
+        run: wp --path=/tmp/wp --allow-root eval-file "$PWD/ci/qa/agent_bridge_integration.php"
 
       - name: Set up Node.js for browser acceptance
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

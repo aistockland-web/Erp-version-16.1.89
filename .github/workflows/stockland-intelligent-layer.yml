@@ -6,12 +6,14 @@ on:
       - infra/stockland-intelligent-technology-layer-2026-11-29
     paths:
       - infra/stockland-intelligent-layer/**
+      - ci/qa/test_intelligent_agent_bridge_contract.py
       - .github/workflows/stockland-intelligent-layer.yml
   pull_request:
     branches:
       - delivery/stockland-full-erp-completion-2026-11-11
     paths:
       - infra/stockland-intelligent-layer/**
+      - ci/qa/test_intelligent_agent_bridge_contract.py
       - .github/workflows/stockland-intelligent-layer.yml
 
 permissions:

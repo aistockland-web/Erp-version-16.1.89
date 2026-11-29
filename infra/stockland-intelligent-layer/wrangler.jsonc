@@ -28,7 +28,11 @@
     {
       "name": "stockland-agent-workflow",
       "binding": "AGENT_WORKFLOW",
-      "class_name": "StocklandAgentWorkflow"
+      "class_name": "StocklandAgentWorkflow",
+      "default_retention": {
+        "success_retention": "1 day",
+        "error_retention": "3 days"
+      }
     }
   ],
   "vars": {

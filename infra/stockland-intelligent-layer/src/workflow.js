@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
-import { buildInsightsUrl, canonicalBridgeRequest, isSafeInsightsPayload, sha256Hex, signCanonicalRequest } from "./security.js";
+import { buildInsightsUrl, canonicalBridgeRequest, canonicalQueryString, isSafeInsightsPayload, sha256Hex, signCanonicalRequest } from "./security.js";
 
 /**
  * Executes only operations with an explicit, read-only bridge contract.
@@ -58,7 +58,7 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
           const canonical = canonicalBridgeRequest({
             method: "GET",
             pathname: requestUrl.pathname,
-            query: requestUrl.searchParams.toString(),
+            query: canonicalQueryString(requestUrl.searchParams),
             timestamp,
             nonce,
             idempotencyKey,

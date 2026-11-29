@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildInsightsUrl,
   canonicalBridgeRequest,
+  canonicalQueryString,
   canonicalRequest,
   readRequestBodyLimited,
   safeEqualHex,
@@ -259,3 +260,36 @@ test("ERP bridge rejects unexpected nested identity fields", () => {
   range.range.internal_reference = "private";
   assert.equal(isSafeInsightsPayload(range), false);
 });
+
+test("Worker query canonicalization matches WordPress RFC3986 ordering", () => {
+  assert.equal(
+    canonicalQueryString(new URLSearchParams("period=7d&location_id=42")),
+    "location_id=42&period=7d",
+  );
+  assert.equal(
+    canonicalQueryString(new URLSearchParams("q=a%20b&special=%21%27%28%29%2A")),
+    "q=a%20b&special=%21%27%28%29%2A",
+  );
+  assert.throws(
+    () => canonicalQueryString(new URLSearchParams("period=7d&period=14d")),
+    /Duplicate query parameter names/,
+  );
+});
+
+test("PHP and Worker use the same signed bridge HMAC test vector", async () => {
+  const secret = "stockland-cross-language-bridge-secret-32chars";
+  const canonical = [
+    "GET",
+    "/wp-json/stockland/v16/agent/insights",
+    "location_id=42&period=7d",
+    "1795910400",
+    "0123456789abcdef0123456789abcdef",
+    "report-0123456789abcdef",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  ].join("\n");
+  assert.equal(
+    await signCanonicalRequest(secret, canonical),
+    "786baf551eca25de58634f215618cef2d730565d1d7cd663dd176ed47bce1633",
+  );
+});
+

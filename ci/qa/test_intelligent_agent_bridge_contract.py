@@ -6,12 +6,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-app.php"
+ROLE_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-roles.php"
+WORKFLOW_SOURCE = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "workflow.js"
 
 
 class AgentBridgeContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SOURCE.read_text(encoding="utf-8")
+        cls.roles = ROLE_SOURCE.read_text(encoding="utf-8")
+        cls.workflow = WORKFLOW_SOURCE.read_text(encoding="utf-8")
 
     def test_route_is_get_only_and_uses_a_dedicated_capability(self):
         self.assertIn("'/agent/insights'", self.source)
@@ -49,6 +53,25 @@ class AgentBridgeContractTests(unittest.TestCase):
     def test_no_agent_mutation_route_is_added(self):
         routes = re.findall(r"register_rest_route\(\s*'stockland/v16'\s*,\s*'(/agent/[^']+)'", self.source)
         self.assertEqual(routes, ["/agent/insights"])
+
+
+    def test_agent_capability_is_not_granted_to_any_existing_role(self):
+        self.assertNotIn("stockland_use_agent_bridge", self.roles)
+
+    def test_workflow_bridge_retries_and_timeout_are_bounded(self):
+        self.assertIn('retries: { limit: 2, delay: "10 seconds", backoff: "exponential" }', self.workflow)
+        self.assertIn('timeout: "30 seconds"', self.workflow)
+        self.assertIn("canonicalQueryString(requestUrl.searchParams)", self.workflow)
+
+    def test_nonce_storage_uses_atomic_option_insert_and_bounded_cleanup(self):
+        start = self.source.index("private function verify_agent_bridge_signature(")
+        end = self.source.index("public function can_use_agent_bridge(", start)
+        method = self.source[start:end]
+        self.assertIn("DELETE FROM %i", method)
+        self.assertIn("LIMIT 100", method)
+        self.assertIn("CAST(option_value AS UNSIGNED)", method)
+        self.assertIn("add_option( $nonce_option", method)
+        self.assertIn("hash( 'sha256', $nonce )", method)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import {
   validateDispatchPayload,
   verifySignedRequest,
 } from "./security.js";
+import { pruneExecutionMetadata } from "./retention.js";
 
 export { StocklandAgentWorkflow } from "./workflow.js";
 
@@ -71,9 +72,7 @@ export default {
 
     const now = Math.floor(Date.now() / 1000);
     try {
-      await env.DB.prepare(
-        "DELETE FROM request_nonces WHERE expires_at < ? AND nonce IN (SELECT nonce FROM request_nonces WHERE expires_at < ? LIMIT 500)",
-      ).bind(now, now).run();
+      await pruneExecutionMetadata(env.DB, now);
 
       const nonceResult = await env.DB.prepare(
         "INSERT OR IGNORE INTO request_nonces (nonce, expires_at, created_at) VALUES (?, ?, ?)",

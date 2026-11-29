@@ -5,7 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22.12.0" },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "dev": "wrangler dev",
     "types": "wrangler types"
   },

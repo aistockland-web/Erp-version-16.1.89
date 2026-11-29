@@ -41,6 +41,28 @@ export function canonicalBridgeRequest({
   ].join("\n");
 }
 
+export function canonicalQueryString(searchParams) {
+  const entries = Array.from(searchParams.entries()).sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+  const seen = new Set();
+  for (const [key] of entries) {
+    if (seen.has(key)) {
+      throw new TypeError("Duplicate query parameter names are not allowed in a signed bridge request.");
+    }
+    seen.add(key);
+  }
+  return entries
+    .map(([key, value]) => `${encodeRfc3986(key)}=${encodeRfc3986(value)}`)
+    .join("&");
+}
+
+function encodeRfc3986(value) {
+  return encodeURIComponent(String(value)).replace(/[!'()*]/g, (character) =>
+    "%" + character.charCodeAt(0).toString(16).toUpperCase(),
+  );
+}
+
 export async function sha256Hex(value) {
   const bytes = typeof value === "string" ? encoder.encode(value) : value;
   const digest = await crypto.subtle.digest("SHA-256", bytes);

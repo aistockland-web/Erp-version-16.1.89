@@ -211,3 +211,36 @@ The read-only Worker-to-WordPress call now uses both WordPress Application Passw
 The read-only service remains GET-only and returns aggregate retail insights. No HMAC or Application Password is configured in source or CI, and no credential has been created. WordPress service-account provisioning and secret placement remain separate owner-controlled setup steps.
 
 The current exact-head Worker/bridge CI run after this authentication update has not yet completed; only prior source-head results are valid evidence until the latest head passes again.
+
+
+## Execution target — signed read-only bridge runtime acceptance and bounded retention
+
+**Target scope:** add a real disposable WordPress REST integration test for the signed `GET /wp-json/stockland/v16/agent/insights` route; make PHP and Worker query canonicalization byte-identical; prove the service capability is not inherited from any existing role; and bound D1/Workflow state retention without changing the protected installer or production environment.
+
+### Implementation record
+
+- Added `ci/qa/agent_bridge_integration.php`, invoked only after the exact-source installer has been installed and the 49-key operational baseline is complete in the disposable WordPress/MySQL/MariaDB matrix.
+- Synthetic QA-only fixtures cover a dedicated subscriber-based service user, active Branch Manager ERP profile, one explicit active location assignment, two branch locations and two synthetic closed-sale rows. The test removes its rows, profiles, users and nonce options in a `finally` block.
+- The route matrix checks valid HMAC, missing signature, expired timestamp, invalid HMAC, replayed nonce, no dedicated capability, inactive ERP profile and an out-of-scope location. The success response must contain only aggregate insight fields, omit `recent_sales` and contain no personal/individual-sale fields.
+- The test checks that no existing WordPress role receives `stockland_use_agent_bridge`, and checks the bounded `wp_options` nonce cleanup (100 expired options per request).
+- Added a fixed PHP/Worker HMAC test vector. Worker query canonicalization now sorts keys and uses RFC3986 encoding to match PHP `ksort` + `http_build_query(..., PHP_QUERY_RFC3986)`.
+- Added D1 metadata pruning: at most 500 expired nonce rows and 100 workflow-metadata rows older than 30 days per authenticated dispatch. Added the corresponding metadata index migration.
+- Configured Workflow state retention to one day after success and three days after error. The existing bridge step remains bounded at two retries, 10-second exponential delay and 30-second timeout. No business write or approval path was added.
+
+### Hosting and owner-controlled boundary
+
+WordPress Application Passwords are core-supported from WordPress 5.6 and use HTTP Basic Authentication over HTTPS. The actual host must pass the `Authorization` header and permit inbound server-to-server REST API calls. InfinityFree's published free-hosting support notice states that its browser-security layer blocks automated inbound REST API/cURL/third-party API requests. If that is the current ERP origin, the production bridge is **BLOCKED by the hosting path** until the provider confirms a supported exception or the Owner selects an API-capable hosting route. Do not bypass the provider's browser-security control.
+
+Owner-only prerequisites remain unchanged: create a dedicated WordPress service user; give it an active Stockland ERP profile and only its intended location scope; assign `stockland_use_agent_bridge` to that user only; create a revocable WordPress Application Password; configure the matching HMAC secrets in protected WordPress configuration and Cloudflare secret storage; provision a separate D1 database and Workflow binding; and verify authenticated REST reachability over the actual HTTPS host. None of those credentials or resources is provisioned by this PR.
+
+### Verification state at this target
+
+- Read-only Cloudflare account inventory checked 2026-11-29: **no D1 databases exist**; the only Worker script listed is the existing `erp` asset Worker. It was not changed. No new resource was created.
+
+- Source implementation: **COMMITTED TO THE DEDICATED PR BRANCH**.
+- Disposable WordPress signed-route integration: **CI PENDING** until the exact-head master-installer WordPress matrix completes.
+- Worker unit tests, local D1 migration and dry-run bundle: **CI PENDING** on the new exact head.
+- PHP 8.3/8.4 security/runtime and fail-closed gates: **CI PENDING** on the new exact head.
+- Production hosting Application Password/Authorization-header reachability: **BLOCKED / OWNER HOST CONFIRMATION REQUIRED**.
+- Cloudflare resource provisioning, secrets and deployment: **NOT RUN**.
+- Protected Owner-verified 16.2.18 reference installer: unchanged; no release, merge or production install is authorized by this target.
