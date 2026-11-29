@@ -158,3 +158,26 @@ Cloudflare Workflows is for waiting, retry, orchestration and network-bound oper
 5. Add approved document intake and grounded read-only assistant tools, followed by MCP and operations dashboards.
 
 No Worker was deployed; no D1 database, secret, DNS change, production host connection, live transaction or production data mutation was performed.
+
+
+## Execution update — first ERP bridge integration
+
+- Added a dedicated GET route at /wp-json/stockland/v16/agent/insights.
+- The route requires the custom WordPress capability stockland_use_agent_bridge and an active Stockland ERP profile. The capability is not granted by code to any existing role; an Owner must separately provision a dedicated service user, assign only its intended location scope and add this capability to that user.
+- The route delegates to the existing dashboard_insights query, so existing branch/location scope is applied. It returns only retail aggregate insights, category totals, branch totals and date trend. The recent individual-sale array is explicitly removed before the response is returned.
+- The Cloudflare Workflow now has one executable operation, ERP_REPORT_READ, which calls the route over HTTPS using a WordPress Application Password from Cloudflare secret storage. The app-password identity is checked by WordPress and its custom capability/profile checks remain mandatory.
+- The Worker validates the returned contract and rejects unknown fields, PII-like record arrays or invalid source/mode metadata. The response result is retained only as Workflow state for the short workflow lifecycle; D1 stores only status and opaque identifiers/hashes.
+- All other operations still stop at WAITING_FOR_ERP_BRIDGE. The current source does not expose import create/commit routes or any posting authority to an agent.
+- No WordPress service account, Application Password, Cloudflare secret, D1 database, custom Worker, DNS configuration or deployment has been provisioned.
+
+### Authentication clarification
+
+- Agent/client → Worker: HMAC-SHA256 with timestamp, nonce, idempotency key, exact body hash, bounded payload and D1 replay tracking.
+- Worker → WordPress read-only insights: HTTPS plus a dedicated WordPress Application Password, enforced by WordPress authentication, the one-user custom capability and Stockland active-profile/location checks. This read-only route has no business write side effects. Any future Worker-to-WordPress mutation must use its own signed/idempotent request contract and the existing business-service approval controls; the current Application Password route must not be expanded into a generic write API.
+
+### Exact-head CI update
+
+- Codex role/configuration check passed on the current branch.
+- WordPress bridge contract job passed: PHP 8.3 syntax lint and dedicated Python contract assertions.
+- Earlier Worker run passed all eight steps: Node HMAC tests, Wrangler binding/type generation, local D1 migration and dry-run bundle. That pass applied to the Worker foundation before the latest bridge workflow extension.
+- The latest exact-head Worker, PHP 8.3/8.4 security/runtime and 16.2.18 disposable WordPress/database installer/E2E jobs were still running at the time of this update. They are not recorded as PASS here.
