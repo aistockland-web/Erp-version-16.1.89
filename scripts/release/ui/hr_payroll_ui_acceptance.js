@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+'use strict';
+
+// Post-schema browser acceptance for HR/payroll.
+// Runs only after s16_payroll_cycle.php has enabled the lifecycle tables and
+// seeded synthetic fixtures in the disposable CI WordPress database.
+// Verifies the enabled UI, draft creation, fail-closed statutory gate, and
+// persistence of the DRAFT state after a blocked calculation attempt.
+
+const { chromium } = require('playwright');
+
+const [baseArg, user, password, screenshotPath = '/tmp/hr-payroll-ui.png'] = process.argv.slice(2);
+if (!baseArg || !user || !password) {
+  console.error('usage: hr_payroll_ui_acceptance.js <base-url> <wp-user> <qa-password> [screenshot]');
+  process.exit(2);
+}
+
+const base = new URL(baseArg);
+const at = (pathname) => new URL(pathname, base.origin).toString();
+const failures = [];
+const pass = (message) => console.log('PASS ' + message);
+const fail = (message) => {
+  failures.push(message);
+  console.log('FAIL ' + message);
+};
+
+(async () => {
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (error) => fail('uncaught browser exception: ' + error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') fail('browser console error: ' + message.text());
+    });
+
+    await page.goto(at('/wp-login.php'), { waitUntil: 'domcontentloaded' });
+    await page.locator('#user_login').fill(user);
+    await page.locator('#user_pass').fill(password);
+    await Promise.all([
+      page.waitForURL((url) => url.pathname.includes('/wp-admin/'), { waitUntil: 'domcontentloaded' }),
+      page.locator('#wp-submit').click(),
+    ]);
+    pass('disposable Owner/administrator login');
+
+    await page.goto(at('/stockland-erp-app/'), { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#stockland-app');
+      return window.StocklandApp?.user?.logged_in === true && /Welcome back,/i.test(root?.innerText || '');
+    }, null, { timeout: 45000 });
+    pass('authenticated standalone ERP shell hydrated');
+
+    const hrEntry = page.locator('[data-view="hr"]:visible').first();
+    if (!(await hrEntry.count())) throw new Error('enabled HR navigation/action is not visible after the schema E2E');
+    await hrEntry.click();
+    await page.waitForFunction(() => {
+      return document.querySelector('#hrPage')?.innerText.includes('Frozen payroll runs & legal gate');
+    }, null, { timeout: 45000 });
+    pass('enabled HR & Payroll workspace rendered after lifecycle schema approval');
+
+    const hrRoot = page.locator('#hrPage');
+    const initialText = await hrRoot.innerText();
+    for (const label of [
+      'Employee master',
+      'Frozen payroll runs & legal gate',
+      'Recipient payout batches',
+      'Statutory remittance obligations',
+      'Private HR document library',
+    ]) {
+      if (initialText.includes(label)) pass('HR/payroll UI exposes ' + label);
+      else fail('HR/payroll UI is missing section: ' + label);
+    }
+    if (/Some HR\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(initialText)) {
+      fail('one or more HR/payroll bootstrap endpoints failed for the Owner session');
+    } else {
+      pass('HR/payroll bootstrap loaded without access errors');
+    }
+    if (initialText.includes('Synthetic Employee One')) {
+      pass('synthetic employee master rows are visible in the UI');
+    } else {
+      fail('synthetic employee fixture is not visible in the HR employee master UI');
+    }
+
+    const form = page.locator('#hrPage form[data-hrcycle-form="create-run"]');
+    if (!(await form.count())) throw new Error('Create payroll run draft form is missing');
+    const formDetails = form.locator('xpath=ancestor::details[1]');
+    if (!(await formDetails.evaluate((el) => el.open))) await formDetails.locator('summary').click();
+    await form.locator('[name="period_key"]').fill('2026-12');
+    await form.locator('[name="start_date"]').fill('2026-12-01');
+    await form.locator('[name="end_date"]').fill('2026-12-31');
+    await form.locator('[name="run_kind"]').selectOption('NORMAL');
+    await form.locator('[name="idempotency_key"]').fill('hr-payroll-ui-smoke-202612');
+    await form.locator('button[type="submit"]').click();
+
+    const payrollSection = page.locator('#hrPage details.sl-hrlc-section')
+      .filter({ hasText: 'Frozen payroll runs & legal gate' }).first();
+    if (!(await payrollSection.evaluate((el) => el.open))) {
+      await payrollSection.locator(':scope > summary').click();
+    }
+    const newRunRow = page.locator('#hrPage .sl-hrlc-cycle tr').filter({ hasText: '2026-12' }).first();
+    await newRunRow.waitFor({ state: 'visible', timeout: 30000 });
+    pass('UI creates and refreshes a synthetic payroll-run draft');
+
+    const generate = newRunRow.locator('[data-hrcycle-action="generate-run"]');
+    if (!(await generate.count())) throw new Error('new DRAFT run does not expose the Generate action');
+    const generationResponse = page.waitForResponse((response) => {
+      if (response.request().method() !== 'POST') return false;
+      try {
+        return /\/hr\/payroll-runs\/\d+\/generate$/.test(new URL(response.url()).pathname);
+      } catch (_error) {
+        return false;
+      }
+    }, { timeout: 30000 });
+    await generate.click();
+    const blocked = await generationResponse;
+    if (blocked.status() === 409) {
+      pass('UI receives HTTP 409 when no verifiable legal opinion/rule bundle is available');
+    } else {
+      fail('generation without verifiable legal evidence returned HTTP ' + blocked.status() + ' instead of 409');
+    }
+
+    // Reload and re-enter HR so the assertion reads persisted server state.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.StocklandApp?.user?.logged_in === true, null, { timeout: 45000 });
+    await page.locator('[data-view="hr"]:visible').first().click();
+    await page.waitForFunction(() => {
+      return document.querySelector('#hrPage')?.innerText.includes('Frozen payroll runs & legal gate');
+    }, null, { timeout: 45000 });
+    const persistedSection = page.locator('#hrPage details.sl-hrlc-section')
+      .filter({ hasText: 'Frozen payroll runs & legal gate' }).first();
+    if (!(await persistedSection.evaluate((el) => el.open))) {
+      await persistedSection.locator(':scope > summary').click();
+    }
+    const persistedRow = page.locator('#hrPage .sl-hrlc-cycle tr').filter({ hasText: '2026-12' }).first();
+    await persistedRow.waitFor({ state: 'visible' });
+    const persistedText = await persistedRow.innerText();
+    if (/\bDRAFT\b/.test(persistedText)) {
+      pass('server state remains DRAFT after blocked generation');
+    } else {
+      fail('blocked generation changed persisted run state: ' + persistedText);
+    }
+
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+    pass('post-schema HR/payroll browser screenshot captured');
+    await context.close();
+  } catch (error) {
+    fail('HR/payroll browser acceptance aborted: ' + error.message);
+  } finally {
+    if (browser) await browser.close();
+  }
+
+  console.log(failures.length ? 'RESULT FAIL (' + failures.length + ')' : 'RESULT PASS: HR/payroll post-schema UI');
+  process.exit(failures.length ? 1 : 0);
+})().catch((error) => {
+  console.error(error);
+  process.exit(2);
+});
