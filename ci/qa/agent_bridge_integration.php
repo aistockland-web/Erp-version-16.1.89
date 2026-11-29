@@ -37,8 +37,8 @@ function stockland_agent_bridge_qa_assert( $condition, $message ) {
 	}
 }
 
-function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capability, &$created_users ) {
-	global $wpdb, $profile_table, $user_scope_table;
+function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capability, &$created_users, $profile_table, $user_scope_table ) {
+	global $wpdb;
 
 	$token = strtolower( wp_generate_password( 12, false, false ) );
 	$user_id = wp_insert_user(
@@ -96,8 +96,8 @@ function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capa
 	return (int) $user_id;
 }
 
-function stockland_agent_bridge_qa_insert_sale( $sale_id, $branch_id, $amount ) {
-	global $wpdb, $sales_table;
+function stockland_agent_bridge_qa_insert_sale( $sale_id, $branch_id, $amount, $sales_table ) {
+	global $wpdb;
 
 	$now = current_time( 'mysql' );
 	$inserted = $wpdb->insert(
@@ -243,12 +243,12 @@ try {
 		)
 	);
 
-	$service_user = stockland_agent_bridge_qa_create_user( $branch_one, 1, true, $qa_user_ids );
-	$no_cap_user  = stockland_agent_bridge_qa_create_user( $branch_one, 1, false, $qa_user_ids );
-	$inactive_user = stockland_agent_bridge_qa_create_user( $branch_one, 0, true, $qa_user_ids );
+	$service_user = stockland_agent_bridge_qa_create_user( $branch_one, 1, true, $qa_user_ids, $profile_table, $user_scope_table );
+	$no_cap_user  = stockland_agent_bridge_qa_create_user( $branch_one, 1, false, $qa_user_ids, $profile_table, $user_scope_table );
+	$inactive_user = stockland_agent_bridge_qa_create_user( $branch_one, 0, true, $qa_user_ids, $profile_table, $user_scope_table );
 
-	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[0], $branch_one, 10.00 );
-	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[1], $branch_two, 99.00 );
+	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[0], $branch_one, 10.00, $sales_table );
+	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[1], $branch_two, 99.00, $sales_table );
 
 	$routes = rest_get_server()->get_routes();
 	stockland_agent_bridge_qa_assert( isset( $routes['/stockland/v16/agent/insights'] ), 'The signed read-only agent insights route was not registered.' );
