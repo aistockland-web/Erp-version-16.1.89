@@ -23,7 +23,7 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertNotRegex(route, r"'methods'\s*=>\s*'POST'")
 
     def test_bridge_requires_active_profile_and_explicit_custom_capability(self):
-        start = self.source.index("public function can_use_agent_bridge()")
+        start = self.source.index("public function can_use_agent_bridge( $request )")
         end = self.source.index("public function agent_insights(", start)
         method = self.source[start:end]
         self.assertIn("is_user_logged_in()", method)
