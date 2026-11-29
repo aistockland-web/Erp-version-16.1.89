@@ -241,3 +241,21 @@ test("Worker-to-WordPress HMAC canonical request includes path, query, nonce and
     ].join("\n"),
   );
 });
+
+test("ERP bridge rejects unexpected nested identity fields", () => {
+  const trend = safeAggregatePayload();
+  trend.trend[0].customer_name = "private";
+  assert.equal(isSafeInsightsPayload(trend), false);
+
+  const category = safeAggregatePayload();
+  category.categories[0].employee_id = 42;
+  assert.equal(isSafeInsightsPayload(category), false);
+
+  const branch = safeAggregatePayload();
+  branch.branches[0].internal_note = "private";
+  assert.equal(isSafeInsightsPayload(branch), false);
+
+  const range = safeAggregatePayload();
+  range.range.internal_reference = "private";
+  assert.equal(isSafeInsightsPayload(range), false);
+});
