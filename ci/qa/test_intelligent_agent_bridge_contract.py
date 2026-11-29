@@ -38,6 +38,7 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("$this->dashboard_insights( $request )", method)
         self.assertIn("unset( $data['recent_sales'] )", method)
         self.assertIn("'mode'    => 'READ_ONLY_AGGREGATES'", method)
+        self.assertIn("$data['source']       = 'CLOSED_RETAIL_SALES_ONLY';", method)
         self.assertIn("rest_ensure_response( $data )", method)
 
     def test_no_agent_mutation_route_is_added(self):
