@@ -1,5 +1,4 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "contract_id": "stockland.document-intake",
   "contract_version": 1,
   "product_version": "16.2.18",
