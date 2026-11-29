@@ -7,6 +7,7 @@ on:
     paths:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
       - .github/workflows/stockland-intelligent-layer.yml
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
       - .github/workflows/stockland-intelligent-layer.yml
 
 permissions:
@@ -78,5 +80,5 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify least-privilege read-only agent route contract
-        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py
+      - name: Verify read-only bridge and connector-gated document-intake contracts
+        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py
