@@ -244,3 +244,92 @@ Owner-only prerequisites remain unchanged: create a dedicated WordPress service 
 - Production hosting Application Password/Authorization-header reachability: **BLOCKED / OWNER HOST CONFIRMATION REQUIRED**.
 - Cloudflare resource provisioning, secrets and deployment: **NOT RUN**.
 - Protected Owner-verified 16.2.18 reference installer: unchanged; no release, merge or production install is authorized by this target.
+
+
+## Execution update — 29 November 2026, exact-head verification
+
+### Repository and protected reference
+
+- Refreshed PR [#164](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164) from GitHub rather than relying on the earlier recorded head.
+- Source branch: `infra/stockland-intelligent-technology-layer-2026-11-29`; canonical base: `delivery/stockland-full-erp-completion-2026-11-11`.
+- Exact base SHA at this verification: `b61cd19614a64194cc46e89a60d968f6b6695e7e`.
+- Exact tested PR head before this execution-record/test update: `8c9ce1672dfbe14de2e9561014b0e865831e3a49`.
+- Owner-verified immutable 16.2.18 reference remains artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. This PR does not contain or change the protected installer ZIP. No production install, deployment, secret provisioning or live data access occurred.
+
+### Exact-head Actions results
+
+All listed runs were refreshed against the exact tested head above and completed successfully:
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| Stockland Intelligent Layer | [46229637728](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46229637728) | PASS — Worker security/local D1 checks and WordPress read-only bridge contract |
+| Codex configuration | [46229637739](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46229637739) | PASS |
+| 16.2.18 fail-closed security | [46229637747](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46229637747) | PASS — PHP 8.3 and 8.4 |
+| 16.2.18 security/runtime | [46229637727](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46229637727) | PASS — PHP 8.3 and 8.4 |
+| 16.2.18 master-installer WordPress verification | [46229637800](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46229637800) | PASS — five disposable WordPress/database/PHP matrix jobs; artifact publication was SKIPPED for the PR event |
+
+The signed read-only bridge integration ran successfully in all five WordPress matrix jobs. Each printed:
+
+- PASS valid HMAC, expiry, missing/invalid signature, replay, dedicated capability, active profile, location scope and aggregate-only response.
+- PASS bounded WordPress `wp_options` nonce cleanup (100 expired entries per request).
+- PASS PHP/Worker canonical HMAC test vector.
+
+The integration uses synthetic QA-only users, branch locations and closed-sale fixtures. It verifies that the response excludes `recent_sales` and personal fields. No live ERP user, sales row, secret or production database was used. The exact-head test also confirms that the custom bridge capability is not added to any existing WordPress role.
+
+### Bridge, retry and retention review
+
+- Worker-to-WordPress signing parity is covered by the shared canonical test vector. The Worker signs method, exact path, canonical query, timestamp, nonce, idempotency key and empty GET body hash. WordPress validates the same request components.
+- WordPress replay protection uses an atomic unique `wp_options` insert keyed by a SHA-256 nonce digest. Expired entries are pruned in batches of at most 100 per request.
+- Worker D1 nonce entries expire after 10 minutes and cleanup is capped at 500 rows per authenticated dispatch. D1 workflow metadata is non-authoritative and older than 30 days is pruned in batches of at most 100.
+- Cloudflare Workflow binding retention is configured to one day after success and three days after error. Its ERP GET step has a 30-second per-attempt timeout, two retries with 10-second exponential backoff (three total attempts). Permanent 401/403 and other non-retryable HTTP responses terminate without repeated retries.
+- Cloudflare's current Workflows documentation confirms that `retries.limit` is the number of retries in addition to the initial attempt, and that the configured `default_retention` values control persisted instance-state retention. References: [step retries](https://developers.cloudflare.com/workflows/build/sleeping-and-retrying/), [Workflow retention configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [Workflow limits](https://developers.cloudflare.com/workflows/reference/limits/).
+- D1 migration schemas contain only opaque job/instance identifiers, hashes, operation/status and timestamps, plus nonce/expiry metadata. No ERP business rows, inventory balances, financial journals, payroll, payment or PII columns are present.
+
+### Current Cloudflare account inventory — read only
+
+Inventory was refreshed on 29 November 2026:
+
+- Existing Worker `erp`: asset-only (`has_assets=true`, `has_modules=false`); invocation logs enabled and query-string redaction enabled.
+- D1 databases: 0.
+- Cloudflare Workflows: 0.
+- No new service resources or secrets were created. The existing `erp` Worker was not changed.
+
+The checked-in Worker configuration remains intentionally undeployable: `workers_dev=false`, `preview_urls=false`, and the D1 binding retains its zero-UUID local placeholder. No production or preview deployment was attempted.
+
+### WordPress Application Password and host compatibility
+
+WordPress core Application Passwords are supported from WordPress 5.6 and authenticate REST calls with HTTP Basic Authentication over HTTPS. The actual hosting path must preserve the `Authorization` header and allow server-to-server REST requests. Reference: [WordPress REST authentication](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/) and [Application Passwords](https://developer.wordpress.org/advanced-administration/security/application-passwords/).
+
+The repository README records that InfinityFree free-hosting browser security blocks automated REST/API clients. A separate hosting path was reported in an older Owner handoff, but the current origin/host and its ability to accept authenticated server-to-server REST requests have not been independently verified. Therefore Application Password support is **CODE-SUPPORTED / HOST PATH NOT VERIFIED**. Do not attempt to bypass provider browser-security controls. No credential should be created until the actual host is confirmed as API-capable.
+
+### Reproducibility finding
+
+`infra/stockland-intelligent-layer/package.json` pins Wrangler directly to `4.169.0`, but there is no committed `package-lock.json`; the current Worker CI uses `npm install`. Direct dependency version is pinned, but the full transitive dependency graph is not yet lockfile-reproducible. This is **OPEN** and must be corrected before provisioning or deployment. No deployment is authorized or attempted.
+
+### Next safe target — document-intake contract guardrails
+
+The next implementation target is a connector-gated document-intake contract, not a new importer:
+
+1. The authorized ERP user must explicitly select the destination. The model must not infer a posting destination from an attachment.
+2. Daily POS remains its existing `DAILY_SALES` preview/staging path. Only the assigned Branch Manager can release a READY/PARTIAL job; uploading or validating never releases it.
+3. Product Master remains its separate `PRODUCT_MASTER` preview/staging path. Management/Owner retain its existing commit authority. Product Master cannot set stock quantities; physical stock belongs to Warehouse Receiving.
+4. Receiving remains the approved Central Warehouse purchase-order flow: Management entry, independent Owner approval, then an active Warehouse Manager records actual accepted quantities against the approved PO. Legacy free-form receipt creation/completion returns `purchase_order_required` and HTTP 409.
+5. The Worker currently accepts only the opaque `erp_job_id` and allowlisted operation; `INTAKE_VALIDATE` remains `WAITING_FOR_ERP_BRIDGE`. No Worker route calls the Daily POS release, Product Master commit, PO receive, or a generic SQL/CRUD endpoint.
+6. Connector reads must be read-only and scoped to approved Gmail labels/Drive folders. Do not mark, move, label, delete, send or reply to mail. Keep attachment bytes out of D1, logs, provider model prompts and unapproved storage. Preserve source identity and SHA-256 in a controlled audit record; retain the original file only in an Owner-approved encrypted/private storage path.
+7. The current ChatGPT tool inventory exposes Gmail actions but no Google Drive connector. No mailbox was read and no OAuth app credentials exist in this repository. End-to-end Gmail/Drive intake is therefore **BLOCKED** until a supported Drive connector and approved runtime OAuth/storage path exist.
+
+Regression coverage has been added to `ci/qa/test_intelligent_agent_bridge_contract.py` to keep the three existing import/receiving paths separate and to ensure the external intake operation remains disabled until its own bridge contract and tests exist. This is a static contract guard, not proof of a working Gmail/Drive connector.
+
+### Owner-controlled prerequisites still open
+
+- Dedicated WordPress service account with an active ERP profile and only its intended branch/location scope.
+- Assign `stockland_use_agent_bridge` to that service account only; do not add it to existing roles.
+- Create a revocable WordPress Application Password for that account.
+- Configure separate secrets: Cloudflare `AUTH_SECRET`, Cloudflare `ERP_BRIDGE_HMAC_SECRET`, WordPress `STOCKLAND_AGENT_BRIDGE_SECRET`, and the ERP Application Password in Cloudflare secret storage. None is committed or provisioned.
+- Verify the actual WordPress host supports authenticated server-to-server REST over HTTPS.
+- Recheck Cloudflare account inventory, plan/limits and official documentation immediately before any D1/Workflow provisioning. The current inventory is zero D1/Workflow resources.
+- Add a committed lockfile and switch CI to a clean `npm ci` workflow before any deployment.
+
+### Notion execution record
+
+The controlling Notion pages were searched and read. The workspace's previously reported block quota prevents reliable creation/appending of a new execution record; no new Notion page was created. This repository plan and PR remain the current engineering record until the Notion quota is resolved.
