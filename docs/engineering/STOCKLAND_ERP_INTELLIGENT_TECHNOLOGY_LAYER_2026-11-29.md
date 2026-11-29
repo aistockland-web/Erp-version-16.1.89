@@ -403,3 +403,57 @@ The master-installer verification workflow builds a disposable test package from
 **Remaining external prerequisites:** dedicated WordPress service account with active scoped ERP profile; one-user-only capability assignment; revocable Application Password; separate HMAC secrets in approved secret storage; owner-confirmed API-capable HTTPS host with Authorization-header preservation; and separate Cloudflare D1/Workflow resources. Cloudflare inventory remains 0 D1 and 0 Workflows; existing `erp` Worker remains asset-only. No secrets or resources were created.
 
 **Next target:** design and test a connector-gated document-intake contract only. Gmail/Drive source access and private file storage remain blocked until an approved Drive connector and an Owner-approved encrypted/private storage path are available. The existing Daily POS, Product Master, and Receiving staging paths remain distinct; no automatic release, commit, receipt, inventory movement, journal, payroll, payment, or payout is enabled.
+
+
+## Execution target — connector-gated document-intake contract (29 November 2026)
+
+**Target opened against PR head:** `75700a28fe7ae060ea1f0ed62c37045545eafa59`  
+**Canonical base:** `delivery/stockland-full-erp-completion-2026-11-11` at `b61cd19614a64194cc46e89a60d968f6b6695e7e`  
+**PR:** [#164](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164), open, Draft, unmerged.
+
+### Pre-target review
+
+- Read the current dated directive at the top of `AGENTS.md` and the complete latest intelligent technology-layer execution plan from the exact PR branch.
+- Searched and read the applicable Notion decisions: [Source Intake Fail-Closed Correction — 14 Nov 2026](https://app.notion.com/p/4186db0f767e81a5964de4ec57246ca4), [Cloudflare Free Plan & Exact 16.2.18 Environment — 14 Nov 2026](https://app.notion.com/p/4186db0f767e81e8a860dedddd3f8cd3), [Canonical Release Audit & Acceptance Gates](https://app.notion.com/p/3fc6db0f767e81f2a3bbe644048054f9), and [16.2.13 Cumulative Deep Audit & Release Reconciliation — 9 Nov 2026](https://app.notion.com/p/4136db0f767e81ee87cec44eac9c4340). No newer matching document-intake decision was returned by the workspace search. The Notion workspace's existing block quota still prevents creation/appending of a durable execution record; this repository plan is the execution record until that quota is resolved.
+- Refreshed PR metadata, changed-file list, branch ref, discussions, reviews, review threads, exact-head workflow runs and job logs. PR #164 has no comments, reviews or inline review threads at this checkpoint.
+- The protected Owner-verified installer remains artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. The PR changed-file list contains no installer ZIP.
+
+### Exact-head signed read-only bridge verification
+
+All five latest PR-triggered workflows associated with exact head `75700a28fe7ae060ea1f0ed62c37045545eafa59` completed successfully:
+
+| Gate | Run | Result |
+| --- | --- | --- |
+| Stockland Intelligent Layer | [46233034703](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46233034703) | PASS — Worker security, local-only D1 migration, dry-run bundle and WordPress bridge contract |
+| Codex configuration | [46233034736](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46233034736) | PASS |
+| 16.2.18 security/runtime | [46233034712](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46233034712) | PASS — PHP 8.3 and 8.4 |
+| 16.2.18 fail-closed security | [46233034665](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46233034665) | PASS — PHP 8.3 and 8.4 |
+| Master-installer WordPress verification | [46233034660](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46233034660) | PASS — five disposable WordPress/database/PHP matrix jobs; PR artifact publication skipped |
+
+The signed WordPress read-only bridge integration passed in all five matrix jobs. Each job log confirms valid HMAC; missing, expired and invalid signatures rejected; nonce replay rejected; dedicated capability required; active profile required; out-of-scope location rejected; aggregate-only response with `recent_sales` and personal fields excluded; bounded `wp_options` nonce cleanup; and PHP/Worker canonical HMAC parity. Synthetic QA users, locations and closed-sale fixtures only. The integration also verifies the bridge capability is not assigned to any existing WordPress role by default.
+
+The master-installer logs contain expected 4xx/5xx observations during the explicitly labelled 16.2.13 pre-upgrade baseline phase, including the legacy procurement receipt failure. The same receipt workflow passed with HTTP 200 and replay protection in the exact 16.2.18 disposable installation; the in-place upgrade, 86-table snapshot comparison, gated HR migration and resilience checks then passed. These expected legacy baseline observations are not current 16.2.18 failures and are not silently relabelled as successful baseline transactions.
+
+### Next target scope
+
+Create a machine-readable, **contract-only and disabled** document-intake specification plus static regression tests. This target does not implement a connector, file downloader, OCR/model pipeline, importer, new WordPress REST route, or business mutation.
+
+Expected files:
+- `infra/stockland-intelligent-layer/contracts/document-intake.v1.json`
+- `ci/qa/test_document_intake_contract.py`
+- `infra/stockland-intelligent-layer/README.md`
+- This execution plan.
+
+Acceptance requirements:
+1. Gmail and Google Drive are declared read-only and restricted to Owner-approved labels/folders. No mark-read, label, move, delete, send, reply, share, create or update operation is permitted. The current runtime connector inventory has Gmail actions but no supported Google Drive connector; neither mailbox nor Drive content is read by this target.
+2. The authorized ERP user must explicitly select exactly one destination: `DAILY_SALES`, `PRODUCT_MASTER`, or `RECEIVING`. Missing, ambiguous or unsupported destination fails closed. The model may suggest but must never infer or select a destination.
+3. Daily POS intake can only prepare a preview for the existing `/wp-json/stockland/v16/import/daily-sales/preview` path. It cannot call the commit/release path; the assigned Branch Manager remains the final and sole Daily POS release approver.
+4. Product Master intake can only prepare a preview for the existing `/wp-json/stockland/v16/import/products/preview` path. It cannot call commit; existing Management/Owner authority remains in force. Product Master must never set physical stock quantities.
+5. Receiving remains the existing Central Warehouse purchase-order process: Management entry, separate Owner approval, then an active Warehouse Manager records actual accepted quantities against an approved PO. Free-form receipt creation/completion remains rejected with `purchase_order_required` / HTTP 409. The external intake layer cannot invoke the receive route.
+6. Attachment bytes, message bodies and document content must not enter Worker requests, D1, execution logs, model prompts or unapproved storage. Source identity and content SHA-256, if later captured, belong only in an approved ERP-controlled audit record. File download remains disabled until an Owner-approved encrypted/private storage path and recovery controls exist.
+7. Worker dispatch remains limited to `erp_job_id` and `operation`; `INTAKE_VALIDATE` remains `WAITING_FOR_ERP_BRIDGE`. No generic SQL/CRUD, direct MySQL, or business posting endpoint is added.
+8. Static tests verify the contract against the existing WordPress import/receiving routes and the Worker allowlist/inert workflow behavior. Static contract tests are not described as live Gmail/Drive integration tests.
+
+**Safety:** no production files/data, user mail, Drive content, personal/HR/customer/supplier data, OAuth credentials, secrets, private storage, Cloudflare resources or deployments. Do not alter the existing `erp` asset Worker. No change to POS/Product Master/Receiving business approval or posting behavior.
+
+**Status at target opening:** signed read-only insights integration PASS on exact head; document-intake connector execution BLOCKED by absent supported Drive connector and unapproved encrypted/private file storage; contract-only implementation NOT YET COMMITTED.
