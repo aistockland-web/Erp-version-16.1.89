@@ -29,6 +29,11 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("is_user_logged_in()", method)
         self.assertIn("current_user_can( 'stockland_use_agent_bridge' )", method)
         self.assertIn("Stockland_Authority::assert_profile()", method)
+        self.assertIn("$this->verify_agent_bridge_signature( $request )", method)
+        self.assertIn("hash_hmac( 'sha256'", self.source)
+        self.assertIn("hash_equals( $expected_signature", self.source)
+        self.assertIn("add_option( $nonce_option", self.source)
+        self.assertIn("stockland_agent_nonce_", self.source)
         self.assertNotIn("manage_options", method)
 
     def test_response_uses_existing_scoped_dashboard_and_removes_sale_rows(self):
