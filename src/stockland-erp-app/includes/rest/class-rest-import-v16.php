@@ -740,7 +740,16 @@ class Stockland_REST_Import_V16 {
 			'/import/daily-sales/preview',
 			array(
 				'methods'             => 'POST',
-				'callback'            => array( $this, 'daily_preview' ),
+				'callback'            => array( $this, 'daily_preview_routed' ),
+				'permission_callback' => array( $this, 'capability_daily' ),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/import/daily-sales/api',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'daily_api_intake' ),
 				'permission_callback' => array( $this, 'capability_daily' ),
 			)
 		);
@@ -861,7 +870,26 @@ class Stockland_REST_Import_V16 {
 	 * @return array|WP_Error Validated upload metadata or a REST error.
 	 * @throws Exception When validation, migration or transaction processing fails.
 	 */
+	/**
+	 * Server-built CSV for the authenticated JSON API intake; set only for the duration of one API call.
+	 *
+	 * @var array|null
+	 */
+	private $api_upload = null;
+
+	/**
+	 * Product Master commit chunk size; filterable for servers without shared-host limits.
+	 *
+	 * @return int
+	 */
+	private function product_chunk() {
+		return max( 10, min( 2000, (int) apply_filters( 'stockland_import_product_chunk', self::PRODUCT_CHUNK ) ) );
+	}
+
 	private function uploaded_file( $key = 'file', $allow_csv = false ) {
+		if ( is_array( $this->api_upload ) ) {
+			return $this->api_upload;
+		}
 		// Import endpoints are registered WordPress REST callbacks; REST auth/nonce and
 			// permission checks run before this upload validator is called.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- REST validates nonce/auth and the route capability; all consumed upload fields are type-checked, normalized and verified below.
@@ -1124,6 +1152,141 @@ class Stockland_REST_Import_V16 {
 			'calc'          => $calc,
 			'cost_basis'    => $current_cost,
 		);
+	}
+
+	/**
+	 * Authenticated JSON API intake for a registered POS source (WiFi/LAN terminal, middleware or vendor service).
+	 *
+	 * The lines are written to a server-side CSV and run through the same preview as a manual upload: same
+	 * validation, product-code mapping, duplicate-file guard, staging and Branch Manager release. It never posts.
+	 *
+	 * @param WP_REST_Request $r JSON body: pos_device_id, branch_location_id, business_date, lines[].
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function daily_api_intake( WP_REST_Request $r ) {
+		$p = $r->get_json_params();
+		if ( ! is_array( $p ) ) {
+			return new WP_Error( 'api_payload_invalid', 'Send a JSON body with pos_device_id, business_date and lines.', array( 'status' => 400 ) );
+		}
+		foreach ( array( 'password', 'api_key', 'token', 'secret' ) as $secret_field ) {
+			if ( array_key_exists( $secret_field, $p ) ) {
+				return new WP_Error( 'api_secret_not_accepted', 'Do not place credentials in the sales payload; authenticate the request itself.', array( 'status' => 400 ) );
+			}
+		}
+		$device = sanitize_text_field( (string) ( $p['pos_device_id'] ?? '' ) );
+		$date   = sanitize_text_field( (string) ( $p['business_date'] ?? '' ) );
+		$lines  = isset( $p['lines'] ) && is_array( $p['lines'] ) ? array_values( $p['lines'] ) : array();
+		if ( '' === $device ) {
+			return new WP_Error( 'api_device_required', 'API intake requires a registered POS source (pos_device_id) so every line is traceable to a device.', array( 'status' => 400 ) );
+		}
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			return new WP_Error( 'api_date_invalid', 'business_date must be YYYY-MM-DD.', array( 'status' => 400 ) );
+		}
+		if ( ! $lines ) {
+			return new WP_Error( 'api_lines_required', 'Send at least one sale line.', array( 'status' => 400 ) );
+		}
+		if ( count( $lines ) > self::MAX_IMPORT_ROWS ) {
+			return new WP_Error( 'api_too_many_lines', 'Send at most ' . self::MAX_IMPORT_ROWS . ' lines per call; split by business day and branch.', array( 'status' => 413 ) );
+		}
+		$csv = array( array( 'receipt_no', 'sku', 'qty', 'unit_price', 'line_total', 'vat_amount', 'vat_mode', 'date', 'customer' ) );
+		foreach ( $lines as $n => $line ) {
+			if ( ! is_array( $line ) ) {
+				return new WP_Error( 'api_line_invalid', 'Line ' . ( $n + 1 ) . ' is not an object.', array( 'status' => 400 ) );
+			}
+			$sku     = sanitize_text_field( (string) ( $line['sku'] ?? '' ) );
+			$receipt = sanitize_text_field( (string) ( $line['receipt_no'] ?? '' ) );
+			if ( '' === $sku || '' === $receipt || ! isset( $line['qty'] ) || ! is_numeric( $line['qty'] ) || ( ! isset( $line['line_total'] ) && ! isset( $line['unit_price'] ) ) ) {
+				return new WP_Error( 'api_line_invalid', 'Line ' . ( $n + 1 ) . ' needs sku, receipt_no, numeric qty and a line_total or unit_price.', array( 'status' => 400 ) );
+			}
+			foreach ( array( 'unit_price', 'line_total', 'vat_amount' ) as $num ) {
+				if ( isset( $line[ $num ] ) && '' !== $line[ $num ] && ! is_numeric( $line[ $num ] ) ) {
+					return new WP_Error( 'api_line_invalid', 'Line ' . ( $n + 1 ) . ': ' . $num . ' must be numeric.', array( 'status' => 400 ) );
+				}
+			}
+			$csv[] = array(
+				$receipt,
+				$sku,
+				(string) $line['qty'],
+				isset( $line['unit_price'] ) ? (string) $line['unit_price'] : '',
+				isset( $line['line_total'] ) ? (string) $line['line_total'] : '',
+				isset( $line['vat_amount'] ) ? (string) $line['vat_amount'] : '',
+				sanitize_text_field( (string) ( $line['vat_mode'] ?? '' ) ),
+				$date,
+				sanitize_text_field( (string) ( $line['customer'] ?? '' ) ),
+			);
+		}
+		$tmp = wp_tempnam( 'stockland-api-intake' );
+		if ( ! $tmp ) {
+			return new WP_Error( 'api_tmp_failed', 'The server could not create a temporary intake file.', array( 'status' => 500 ) );
+		}
+		$fh = fopen( $tmp, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- temporary server-side intake file.
+		foreach ( $csv as $row ) {
+			fputcsv( $fh, $row ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fputcsv
+		}
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		$this->api_upload = array(
+			'path'       => $tmp,
+			'name'       => 'api-' . substr( hash( 'sha256', $device ), 0, 8 ) . '-' . $date . '.csv',
+			'size_bytes' => (int) filesize( $tmp ),
+			'extension'  => 'csv',
+		);
+		$r->set_param( 'business_date', $date );
+		$r->set_param( 'pos_device_id', $device );
+		try {
+			$res = $this->daily_preview( $r );
+		} finally {
+			$this->api_upload = null;
+			if ( file_exists( $tmp ) ) {
+				wp_delete_file( $tmp );
+			}
+		}
+		if ( $res instanceof WP_REST_Response ) {
+			$data = $res->get_data();
+			if ( is_array( $data ) && ! empty( $data['job_id'] ) ) {
+				$data['intake_channel'] = 'API';
+				$res->set_data( $data );
+				$this->log_intake_channel( (int) $data['job_id'], 'API', $r->get_param( 'branch_location_id' ) );
+			}
+		}
+		return $res;
+	}
+
+	/**
+	 * Records how a staged Daily POS job arrived (manual file, Bluetooth/WiFi transfer or API) in the audit chain.
+	 *
+	 * @param int    $job_id Import job id.
+	 * @param string $channel MANUAL_FILE, BLUETOOTH_TRANSFER, WIFI_TRANSFER or API.
+	 * @param mixed  $branch Requested branch id.
+	 * @return void
+	 */
+	private function log_intake_channel( $job_id, $channel, $branch ) {
+		Stockland_Audit::log( get_current_user_id(), (int) $branch > 0 ? (int) $branch : null, 'DAILY_POS_INTAKE', null, null, null, $channel, 'Daily POS intake channel', 'IMPORT-' . (int) $job_id );
+	}
+
+	/**
+	 * Manual-file intake route: same preview, plus the declared transfer channel (file, Bluetooth or WiFi hand-off) in the audit chain.
+	 *
+	 * @param WP_REST_Request $r Upload request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function daily_preview_routed( WP_REST_Request $r ) {
+		$channel = strtoupper( sanitize_key( (string) $r->get_param( 'intake_channel' ) ) );
+		if ( '' === $channel ) {
+			$channel = 'MANUAL_FILE';
+		}
+		if ( ! in_array( $channel, array( 'MANUAL_FILE', 'BLUETOOTH_TRANSFER', 'WIFI_TRANSFER' ), true ) ) {
+			return new WP_Error( 'intake_channel_invalid', 'Unknown intake channel. Use MANUAL_FILE, BLUETOOTH_TRANSFER or WIFI_TRANSFER (API uses its own endpoint).', array( 'status' => 400 ) );
+		}
+		$res = $this->daily_preview( $r );
+		if ( $res instanceof WP_REST_Response ) {
+			$data = $res->get_data();
+			if ( is_array( $data ) && ! empty( $data['job_id'] ) && empty( $data['existing_job'] ) ) {
+				$data['intake_channel'] = $channel;
+				$res->set_data( $data );
+				$this->log_intake_channel( (int) $data['job_id'], $channel, $r->get_param( 'branch_location_id' ) );
+			}
+		}
+		return $res;
 	}
 
 	/**
@@ -1492,7 +1655,8 @@ class Stockland_REST_Import_V16 {
 		if ( ! $lock['ok'] ) {
 			return $this->deny( 'busy', 'Another operation is already processing this branch/date.', 409 );
 		}
-		$chunk  = self::DAILY_CHUNK;
+		// Shared hosting keeps the small default; a server with real limits may raise it (10..2000) via this filter.
+		$chunk  = max( 10, min( 2000, (int) apply_filters( 'stockland_import_daily_chunk', self::DAILY_CHUNK ) ) );
 		$offset = (int) $job['processed_rows'];
 		$rows   = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number LIMIT %d", $rows_table, $id, $chunk ), ARRAY_A );
 		if ( empty( $rows ) ) {
@@ -1881,7 +2045,7 @@ class Stockland_REST_Import_V16 {
 			if ( ! $job_id || ! $row_id ) {
 				throw new Exception( 'job_id and row_id are required.' );
 			}
-			$job = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d LIMIT 1', 'import_jobs', $job_id ), ARRAY_A );
+			$job = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d LIMIT 1', Stockland_DB::table( 'import_jobs' ), $job_id ), ARRAY_A );
 			if ( ! $job ) {
 				throw new Exception( 'Import job not found.' );
 			}
@@ -1894,7 +2058,7 @@ class Stockland_REST_Import_V16 {
 			if ( ! in_array( $job['status'], array( 'READY', 'PARTIAL', 'REVIEW' ), true ) || (int) $job['processed_rows'] > 0 ) {
 				throw new Exception( 'Only unreleased Daily POS rows can be edited.' );
 			}
-			$row = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d AND job_id=%d LIMIT 1', 'import_rows', $row_id, $job_id ), ARRAY_A );
+			$row = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d AND job_id=%d LIMIT 1', Stockland_DB::table( 'import_rows' ), $row_id, $job_id ), ARRAY_A );
 			if ( ! $row ) {
 				throw new Exception( 'Import row not found.' );
 			}
@@ -1943,7 +2107,7 @@ class Stockland_REST_Import_V16 {
 			) ) {
 				throw new Exception( $wpdb->last_error ? $wpdb->last_error : 'Could not save the staged row edit.' );
 			}
-			$agg = Stockland_DB::read_row( $wpdb->prepare( 'SELECT COUNT(*) total_rows,SUM(status=\'VALID\') valid_rows,SUM(status=\'ERROR\') error_rows,SUM(COALESCE(quantity,0)) units,COALESCE(SUM(CASE WHEN status=\'VALID\' THEN sales_total ELSE 0 END),0) gross,COALESCE(SUM(CASE WHEN status=\'VALID\' THEN vat_amount ELSE 0 END),0) vat FROM %i WHERE job_id=%d', 'import_rows', $job_id ), ARRAY_A );
+			$agg = Stockland_DB::read_row( $wpdb->prepare( 'SELECT COUNT(*) total_rows,SUM(status=\'VALID\') valid_rows,SUM(status=\'ERROR\') error_rows,SUM(COALESCE(quantity,0)) units,COALESCE(SUM(CASE WHEN status=\'VALID\' THEN sales_total ELSE 0 END),0) gross,COALESCE(SUM(CASE WHEN status=\'VALID\' THEN vat_amount ELSE 0 END),0) vat FROM %i WHERE job_id=%d', Stockland_DB::table( 'import_rows' ), $job_id ), ARRAY_A );
 			$edited_payload = json_decode( (string) ( $row['payload'] ?? '' ), true );
 			$edited_source_meta = is_array( $edited_payload['__stockland_source_meta'] ?? null ) ? $edited_payload['__stockland_source_meta'] : array();
 			$edited_net = Stockland_Money::subtract( (string) $agg['gross'], (string) $agg['vat'] );
@@ -2300,8 +2464,8 @@ class Stockland_REST_Import_V16 {
 				}$err = array();
 				if ( ! $sku ) {
 					$err[] = 'Missing Code/SKU.';
-				} elseif ( ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $sku ) ) {
-					$err[] = 'Invalid Product Master SKU. Use 1–64 letters, numbers, dot, underscore or hyphen characters.';}
+				} elseif ( ! Stockland_Product_Service::valid_sku( $sku ) ) {
+					$err[] = 'Invalid Product Master SKU. ' . Stockland_Product_Service::sku_rule_text();}
 				foreach ( array( 'initial_stock', 'opening_stock', 'stock_quantity', 'quantity', 'qty', 'stock' ) as $qty_header ) {
 					$raw_qty = $this->find_exact_source( $src, $qty_header );
 					if ( null !== $raw_qty && trim( (string) $raw_qty ) !== '' ) {
@@ -2650,20 +2814,20 @@ class Stockland_REST_Import_V16 {
 				} else {
 					$rows[] = $candidate;
 				}
-				if ( count( $rows ) >= self::PRODUCT_CHUNK ) {
+				if ( count( $rows ) >= $this->product_chunk() ) {
 					break;
 				}
 			}
-			if ( count( $rows ) < self::PRODUCT_CHUNK ) {
+			if ( count( $rows ) < $this->product_chunk() ) {
 				foreach ( $variant_rows as $candidate ) {
 					$rows[] = $candidate;
-					if ( count( $rows ) >= self::PRODUCT_CHUNK ) {
+					if ( count( $rows ) >= $this->product_chunk() ) {
 						break;
 					}
 				}
 			}
 			if ( empty( $rows ) ) {
-				$rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, self::PRODUCT_CHUNK ), ARRAY_A );
+				$rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, $this->product_chunk() ), ARRAY_A );
 			}
 			if ( empty( $rows ) ) {
 				Stockland_DB::update_record(
@@ -2758,8 +2922,8 @@ class Stockland_REST_Import_V16 {
 				if ( ! $sku || ! $name ) {
 					throw new Exception( 'Invalid Product Master row #' . $row['row_number'] . '.' );
 				}
-				if ( ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $sku ) ) {
-					throw new Exception( 'Invalid Product Master SKU ' . $sku . '. Use 1–64 letters, numbers, dot, underscore or hyphen characters.' );
+				if ( ! Stockland_Product_Service::valid_sku( $sku ) ) {
+					throw new Exception( esc_html( 'Invalid Product Master SKU ' . $sku . '. ' . Stockland_Product_Service::sku_rule_text() ) );
 				}
 				if ( '' !== $old_sku && $old_sku !== $sku ) {
 					$prior = Stockland_DB::get_product( $old_sku );
@@ -3236,7 +3400,7 @@ class Stockland_REST_Import_V16 {
 		if ( false === Stockland_DB::execute_query( 'START TRANSACTION' ) ) {
 			return new WP_Error( 'transaction_failed', 'Could not start code-mapping deactivation.', array( 'status' => 500 ) );
 		}try {
-			$row = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', 'product_code_maps', $id ), ARRAY_A );
+			$row = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id=%d FOR UPDATE', Stockland_DB::table( 'product_code_maps' ), $id ), ARRAY_A );
 			if ( ! $row ) {
 				throw new Exception( 'Mapping not found.' );
 			}$ok = Stockland_DB::update_record(

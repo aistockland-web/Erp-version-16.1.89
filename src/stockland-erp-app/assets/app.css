@@ -2991,3 +2991,5 @@ body[data-sl-theme],body[data-sl-theme="sapphire"]{
 #stockland-app .sl-dashboard-head-actions small,
 #stockland-app .sl-dashboard-card .sl-block-head .sl-eyebrow{color:#536981}
 #stockland-app .sl-notification-badge{background:#c0392b}
+
+.sl-code-block{background:var(--sl-surface-2,#f4f6f8);border:1px solid var(--sl-border,#d5dbe1);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;margin:10px 0}

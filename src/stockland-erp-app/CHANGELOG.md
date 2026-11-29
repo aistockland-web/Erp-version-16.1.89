@@ -1,11 +1,20 @@
 # Changelog
 
+## 16.2.18 — POS intake channels, user administration repair (no schema change)
+- Daily POS intake: authenticated JSON **API push** (`POST /import/daily-sales/api`) for registered POS sources, plus **Bluetooth** and **WiFi/LAN** transfer channels (UI cards, channel selector, registry patterns `API_PUSH`, `WIFI`, `BLUETOOTH`). Every channel uses the same validation, duplicate-file guard, staging and Branch Manager release; the channel is recorded in the audit chain (`DAILY_POS_INTAKE`). Nothing posts on intake.
+- Fixed: Edit User (role/branch/password) returned 404 because the user lookup used the bare table name `users`; the same bare-name defect fixed in stock adjustment approval, count-batch approval, staged POS row edit and product-code-map edit.
+- Fixed: the "New password" field in Edit User was sent but never applied. It now resets the password (min 10 chars), audits `USER_PASSWORD_RESET` without the secret and ends the user's other sessions.
+- Added: profile-menu **Change my password** (`POST /app/me/password`, requires current password, audited).
+- Tests: `s25_pos_channels_and_password_e2e.php`.
+
 ## 16.2.18 — Import audit hardening (no schema change)
 
 - Product Master import: fixed the barcode-uniqueness query and the commit loop (preview/commit previously failed); preview now lists every row with an error first and says when it is showing a subset; re-uploading an identical file now reports the existing job clearly instead of offering a misleading commit; Excel scientific-notation barcodes/GTINs are rejected; a STYLE that has variants cannot be re-typed by import.
 - New `POST /import/jobs/{id}/cancel` and CANCEL buttons: an unreleased Product Master (Management/Owner) or Daily POS (assigned Branch Manager) job can be cancelled and stays in history; released jobs cannot be cancelled. Cancelling a Product Master job frees the file to be checked again.
 - Audit chain: job cancellation, Product Master job completion and import-mapping saves are now recorded. Mapping saves validate the import type, required fields and that every mapped column exists.
 - Import screens stop with a clear error if a chunked commit stops making progress instead of looping.
+- SKU scheme is free-form and defined once (`Stockland_Product_Service::valid_sku()`; filter `stockland_sku_pattern`): the `STK-` prefix is no longer required by the product form, REST create, matrix generator, SKU replacement, Product Master import or the Excel template.
+- Customer (wholesale) invoices now relieve stock at the invoicing location (ledger `WHOLESALE_SALE`) and post cost of sales / inventory journal lines; an invoice larger than the stock on hand is refused (409). Previously they booked revenue and VAT only, leaving inventory and profit overstated.
 - Dashboard small-copy contrast corrected (WCAG AA).
 
 ## 16.2.18 — Product creation, GitBook guide, SOP library status

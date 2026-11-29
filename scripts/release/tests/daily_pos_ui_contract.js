@@ -23,11 +23,12 @@ const page = section(app, 'function dailyImportPage(){', '\nfunction ');
 assert(page.includes("['branch_manager','sales_employee'].includes(role)") && page.includes('!c.daily_import'), 'Daily POS page must be role and capability gated.');
 assert(page.includes('1 • MANUAL EXCEL / CSV UPLOAD'), 'Manual upload block must exist.');
 assert(page.includes('2 • AUTOMATIC FOLDER PICKUP'), 'Folder pickup block must exist.');
-assert(page.includes('3 • FUTURE POS API'), 'Future API block must exist.');
-assert(page.includes('sl-daily-pos-intake-grid'), 'The three intake choices must be presented as one dedicated group.');
+assert(page.includes('3 • BLUETOOTH TRANSFER') && page.includes('4 • WIFI / LAN TERMINAL') && page.includes('5 • API (JSON PUSH)'), 'Bluetooth, WiFi and API intake blocks must exist.');
+assert(page.includes('intake_channel'), 'Manual upload must declare the transfer channel.');
+assert(page.includes('sl-daily-pos-intake-grid'), 'The intake choices must be presented as one dedicated group.');
 assert(css.includes('.sl-import-purpose-grid.sl-daily-pos-intake-grid{grid-template-columns:repeat(3,minmax(0,1fr))}'), 'Desktop must show all three intake choices side by side.');
 assert(css.includes('@media(max-width:575.98px){.sl-import-purpose-grid.sl-daily-pos-intake-grid{grid-template-columns:1fr}}'), 'Mobile layout must collapse the choices to one column.');
-assert(page.includes('NOT CONNECTED • AWAITING VENDOR'), 'Future API must be explicitly disabled.');
+assert(page.includes('VENDOR-NATIVE ADAPTERS NOT CONNECTED'), 'Vendor-native adapters must be stated as not connected.');
 assert(page.includes('dailyPosImportForm'), 'Manual original workbook upload must be on this page.');
 assert(!page.includes('/import/products/preview'), 'Product Master upload must stay separate.');
 

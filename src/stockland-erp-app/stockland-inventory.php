@@ -26,6 +26,7 @@ define( 'STOCKLAND_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'STOCKLAND_DB_VERSION', '16.1.1' );
 require_once STOCKLAND_PLUGIN_DIR . 'includes/class-stockland-runtime-diagnostics.php';
 Stockland_Runtime_Diagnostics::boot();
+require_once STOCKLAND_PLUGIN_DIR . 'includes/class-stockland-cli.php';
 
 /**
  * ------------------------------------------------------------------
