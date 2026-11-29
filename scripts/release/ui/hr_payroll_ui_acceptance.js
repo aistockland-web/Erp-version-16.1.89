@@ -42,7 +42,8 @@ const fail = (message) => {
       if (!/hr|payroll/i.test(response.url()) || response.status() < 400) return;
       const path = new URL(response.url()).pathname;
       const expectedBlockedGeneration = response.request().method() === 'POST'
-        && /\\/hr\\/payroll-runs\\/\\d+\\/generate$/.test(path)
+        && path.includes('/hr/payroll-runs/')
+        && path.endsWith('/generate')
         && response.status() === 409;
       if (!expectedBlockedGeneration) {
         fail('HR/payroll HTTP ' + response.status() + ': ' + response.url());
