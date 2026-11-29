@@ -35,6 +35,7 @@ AUTH_SECRET=replace-with-a-random-local-test-secret-at-least-32-characters
 ERP_BASE_URL=https://your-wordpress-site.example
 ERP_APP_USER=dedicated-read-only-service-user
 ERP_APP_PASSWORD=local-test-application-password
+ERP_BRIDGE_HMAC_SECRET=replace-with-a-separate-local-bridge-secret-at-least-32-characters
 ~~~
 
 Never commit production credentials. At deployment time, put AUTH_SECRET, ERP_BRIDGE_HMAC_SECRET, ERP_APP_USER and ERP_APP_PASSWORD into Cloudflare secret storage. ERP_BASE_URL is a deployment variable and must be HTTPS.
@@ -43,7 +44,7 @@ Never commit production credentials. At deployment time, put AUTH_SECRET, ERP_BR
 
 No service account or capability is created by this source change. Before connecting the Worker to a real site, an Owner/administrator must separately create a dedicated WordPress service account, give it an active Stockland ERP profile with only its intended branch/location scope, add the stockland_use_agent_bridge capability to that specific account only, and create an Application Password for it. Do not give that capability to general staff, all Management, or every ERP role. Store the Application Password in Cloudflare secret storage, never in source, D1, logs or GitHub Actions artifacts.
 
-Set the matching STOCKLAND_AGENT_BRIDGE_SECRET constant in wp-config.php or the deployment environment; keep this HMAC key separate from the WordPress Application Password. The route is fail-closed until that secret and account exist. It verifies timestamp, nonce, idempotency key, HTTP method/path/query and body hash, and uses a bounded-expiry replay record in WordPress options. It is GET-only and returns aggregate retail sales insights. It does not return individual sales, personal names, payroll or HR data.
+Set the matching STOCKLAND_AGENT_BRIDGE_SECRET constant in wp-config.php or the STOCKLAND_AGENT_BRIDGE_SECRET environment variable; keep this HMAC key separate from the WordPress Application Password. The route is fail-closed until that secret and account exist. It verifies timestamp, nonce, idempotency key, HTTP method/path/query and body hash, and uses a bounded-expiry replay record in WordPress options. It is GET-only and returns aggregate retail sales insights. It does not return individual sales, personal names, payroll or HR data.
 
 ## Before any deployment
 
