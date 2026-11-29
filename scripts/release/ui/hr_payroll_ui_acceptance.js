@@ -61,6 +61,11 @@ const fail = (message) => {
     pass('enabled HR & Payroll workspace rendered after lifecycle schema approval');
 
     const hrRoot = page.locator('#hrPage');
+    const employeeSection = page.locator('#hrPage details.sl-hrlc-section')
+      .filter({ hasText: 'Employee master' }).first();
+    if (!(await employeeSection.evaluate((el) => el.open))) {
+      await employeeSection.locator(':scope > summary').click();
+    }
     const initialText = await hrRoot.innerText();
     for (const label of [
       'Employee master',
@@ -77,10 +82,23 @@ const fail = (message) => {
     } else {
       pass('HR/payroll bootstrap loaded without access errors');
     }
-    if (initialText.includes('Synthetic Employee One')) {
+    const syntheticEmployeeRow = employeeSection.locator('tr').filter({ hasText: 'Synthetic Employee One' }).first();
+    if (await syntheticEmployeeRow.isVisible()) {
       pass('synthetic employee master rows are visible in the UI');
     } else {
       fail('synthetic employee fixture is not visible in the HR employee master UI');
+    }
+
+    const payrollSection = page.locator('#hrPage details.sl-hrlc-section')
+      .filter({ hasText: 'Frozen payroll runs & legal gate' }).first();
+    if (!(await payrollSection.evaluate((el) => el.open))) {
+      await payrollSection.locator(':scope > summary').click();
+    }
+    const payrollText = await hrRoot.innerText();
+    if (/Some HR\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(payrollText)) {
+      fail('one or more HR/payroll bootstrap endpoints failed for the Owner session');
+    } else {
+      pass('payroll cycle endpoints loaded without access errors');
     }
 
     const form = page.locator('#hrPage form[data-hrcycle-form="create-run"]');
