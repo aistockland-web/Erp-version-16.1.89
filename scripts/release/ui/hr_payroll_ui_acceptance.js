@@ -123,15 +123,12 @@ const fail = (message) => {
     for (const label of [
       'Employee master',
       'Frozen payroll runs & legal gate',
-      'Recipient payout batches',
-      'Statutory remittance obligations',
-      'Private HR document library',
     ]) {
       if (initialText.includes(label)) pass('HR/payroll UI exposes ' + label);
       else fail('HR/payroll UI is missing section: ' + label);
     }
-    if (/Some HR\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(initialText)) {
-      fail('one or more HR/payroll bootstrap endpoints failed for the Owner session');
+    if (/Some HR\\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(initialText)) {
+      fail('one or more HR/payroll bootstrap endpoints failed for the ERP Management session');
     } else {
       pass('HR/payroll bootstrap loaded without access errors');
     }
@@ -148,8 +145,16 @@ const fail = (message) => {
       await payrollSection.locator(':scope > summary').click();
     }
     const payrollText = await hrRoot.innerText();
+    for (const label of [
+      'Recipient payout batches',
+      'Statutory remittance obligations',
+      'Private HR document library',
+    ]) {
+      if (payrollText.includes(label)) pass('expanded payroll UI exposes ' + label);
+      else fail('expanded payroll UI is missing section: ' + label);
+    }
     if (/Some HR\/payroll data could not be loaded for this user|HR & Payroll unavailable/i.test(payrollText)) {
-      fail('one or more HR/payroll bootstrap endpoints failed for the Owner session');
+      fail('one or more HR/payroll bootstrap endpoints failed for the ERP Management session');
     } else {
       pass('payroll cycle endpoints loaded without access errors');
     }
