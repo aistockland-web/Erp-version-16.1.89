@@ -57,8 +57,16 @@ $WP --user=admin plugin install "$BASE" --activate >/dev/null
 echo "== 1 wizard (baseline)"; $WP eval-file "$HERE/setup_wizard_drive.php"
 echo "== 2 synthetic business data on the baseline (expected HTTP 4xx/5xx are baseline behaviours, listed for the record)"
 for s in s1_users_product s1b_sync_roles s2_procurement_receipt s3_transfer s4_sales_return_close s5_accounting_ap s6_customer_invoice; do $WP eval-file "$HERE/e2e/$s.php" 2>&1 | grep -E "HTTP (4|5)[0-9][0-9]" | sed "s/^/   [$s] /" || true; done
+# Seed real-shaped synthetic legacy inventory, ledger and reservation rows after the
+# pinned 16.2.13 setup. The source archive remains byte-for-byte immutable.
+echo "== 2b populated legacy stock fixture"
+STOCKLAND_UPGRADE_FIXTURE_MODE=capture STOCKLAND_UPGRADE_FIXTURE_FILE="$WORK/stock-balance.json" \\
+  $WP eval-file "$HERE/upgrade_stock_balance_fixture.php"
 STOCKLAND_SNAPSHOT_OUT="$WORK/before.json" $WP eval-file "$HERE/schema_snapshot.php"
 echo "== 3 in-place upgrade"; $WP --user=admin plugin install "$MASTER" --force >/dev/null; $WP plugin list --name=stockland-erp-app --fields=version,status
+echo "== 3b verify populated legacy stock"
+STOCKLAND_UPGRADE_FIXTURE_MODE=verify STOCKLAND_UPGRADE_FIXTURE_FILE="$WORK/stock-balance.json" \\
+  $WP eval-file "$HERE/upgrade_stock_balance_fixture.php"
 echo "== 4 gated HR migration"; $WP eval-file "$HERE/upgrade_assert.php"
 STOCKLAND_SNAPSHOT_OUT="$WORK/after.json" $WP eval-file "$HERE/schema_snapshot.php"
 echo "== 5 snapshot comparison"; python3 "$HERE/compare_snapshots.py" "$WORK/before.json" "$WORK/after.json"
