@@ -516,3 +516,41 @@ Remaining Owner-controlled prerequisites for the existing read-only Worker bridg
 Document-intake enablement additionally requires Owner-approved Gmail labels and runtime OAuth, a supported Drive connector and folder scope, encrypted private storage plus key/recovery/backup controls, an explicit destination-selection UI and exact-head integration/security tests. Until then, no mailbox or Drive content is read and the Worker `INTAKE_VALIDATE` operation remains inert.
 
 **Next engineering target after this contract:** grounded read-only ERP intelligence beyond the existing aggregate insights route. It must be separately planned and must not add generic SQL/CRUD or business write capabilities.
+
+
+## Execution target — Agent Configuration Room foundation (30 November 2026)
+
+**Target branch:** `infra/stockland-intelligent-technology-layer-2026-11-29`  
+**Product boundary:** existing Stockland ERP 16.2.18; protected reference installer remains immutable.
+
+### Planned implementation
+
+Deliver the first ERP-native Agent Configuration Room increment in the existing PWA and WordPress/PHP control plane:
+
+- A Management/Owner-only configuration page using the existing `stockland_manage_settings` capability.
+- A versioned agent registry stored as configuration metadata in the existing WordPress options store; no new ERP business tables.
+- Specialist templates for Product/Catalog, Inventory/WMS, Retail/POS, Wholesale/Procurement, Finance Intelligence, HR/Payroll, Management Intelligence, Data Intake and Operations/Reconciliation.
+- A capability catalogue that marks only the existing aggregate-only retail insights capability as available. Other capabilities remain planned and unassignable.
+- Model-provider preferences without API-key or credential fields. Providers remain unconfigured until a separately secured Model Gateway exists.
+- Draft, suspended and retired configuration states. Activation is fail-closed while the Worker runtime is source-only and undeployed.
+- Configuration-only validation, explicitly not a live model evaluation or an agent execution.
+- Append-only audit events for create/update/validation; no business transaction or approval route is added.
+
+### Expected source changes
+
+- `src/stockland-erp-app/includes/rest/class-rest-app.php`: scoped GET/POST configuration endpoints; strict allowlists; no generic SQL/CRUD; configuration validation; audit events.
+- `src/stockland-erp-app/assets/app.js`: native Agent Configuration Room navigation, registry view, specialist templates, edit/duplicate/retire, save and configuration-validation interactions.
+- `ci/qa/test_agent_platform_room_contract.py`: contract assertions for authorization, supported capability set, non-executable states, audit and UI integration.
+- `.github/workflows/stockland-intelligent-layer.yml`: exact-source PHP/JavaScript and control-plane contract checks.
+- This document: implementation and exact-head verification receipt.
+
+### Acceptance and safety boundary
+
+- Only Owner and Management profiles with the existing settings capability can use the configuration endpoints.
+- Unknown configuration fields, unapproved capabilities, unsupported roles, secrets and an ACTIVE status are rejected.
+- The only assignable capability is the already implemented scoped read-only aggregate insight tool. It does not grant data access by itself; the existing dedicated service-user/WordPress bridge controls remain mandatory.
+- The room cannot approve/release/post POS, Product Master, Receiving, stock movements, journals, payroll, payouts or payments.
+- No new service resources, secrets, provider calls, Gmail/Drive content reads, production data access, installer rebuild, merge, release or deployment are part of this target.
+- Runtime execution, orchestration, compact memory, knowledge connectors, real model evaluation and operational observability remain subsequent work and must not be shown as available.
+
+**Target disposition at opening:** PLANNED — no implementation changes in this record yet.
