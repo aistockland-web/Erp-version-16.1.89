@@ -123,6 +123,7 @@ jobs:
           node --check scripts/release/ui/ui_smoke.js
           node --check scripts/release/ui/admin_launcher_smoke.js
           node --check scripts/release/ui/rule_builder_unit.js
+          node --check scripts/release/ui/hr_payroll_ui_acceptance.js
           node --check scripts/release/ui/share_dialog_unit.js
           node --check scripts/release/ui/product_create_ui.js
           node --check scripts/release/ui/system_health_scope_contract.js
@@ -301,6 +302,17 @@ jobs:
           grep -q "GL unbalanced journals: 0" /tmp/e2e.log
           grep -q "RESULT PASS" /tmp/e2e.log
 
+          # S16 prepares synthetic lifecycle records in this disposable database.
+          # Exercise the actual enabled HR/payroll UI and prove a missing legal bundle
+          # cannot move a newly created payroll run beyond DRAFT.
+          QA_PAYROLL_UI_PASSWORD="$(openssl rand -hex 18)"
+          wp --path=/tmp/wp --allow-root user get pay-mgmt --field=ID >/dev/null
+          wp --path=/tmp/wp --allow-root user update pay-mgmt --user_pass="$QA_PAYROLL_UI_PASSWORD" >/dev/null
+          NODE_PATH=/tmp/stockland-playwright/node_modules node scripts/release/ui/hr_payroll_ui_acceptance.js \
+            http://127.0.0.1:8080 pay-mgmt "$QA_PAYROLL_UI_PASSWORD" /tmp/hr-payroll-ui.png 2>&1 | tee /tmp/hr-payroll-ui.log
+          unset QA_PAYROLL_UI_PASSWORD
+          grep -q "RESULT PASS: HR/payroll post-schema UI" /tmp/hr-payroll-ui.log
+
       - name: Backup and restore drill (dump, restore to a scratch database, checksum every table)
         env:
           STOCKLAND_DISPOSABLE_SITE: "yes"
@@ -342,6 +354,8 @@ jobs:
           path: |
             /tmp/e2e.log
             /tmp/ui-requisition-buttons.log
+            /tmp/hr-payroll-ui.log
+            /tmp/hr-payroll-ui.png
             /tmp/upgrade-e2e.log
             /tmp/upgrade-e2e/before.json
             /tmp/upgrade-e2e/after.json
