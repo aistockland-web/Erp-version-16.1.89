@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildInsightsUrl,
+  canonicalBridgeRequest,
   canonicalRequest,
   readRequestBodyLimited,
   safeEqualHex,
@@ -215,4 +216,28 @@ test("ERP bridge rejects invalid numbers and oversized aggregates", () => {
     sales: 0,
   }));
   assert.equal(isSafeInsightsPayload(oversized), false);
+});
+
+
+test("Worker-to-WordPress HMAC canonical request includes path, query, nonce and body hash", () => {
+  assert.equal(
+    canonicalBridgeRequest({
+      method: "get",
+      pathname: "/wp-json/stockland/v16/agent/insights",
+      query: "period=7d",
+      timestamp: "1795910400",
+      nonce: "0123456789abcdef0123456789abcdef",
+      idempotencyKey: "report-0123456789abcdef",
+      bodyHash: "a".repeat(64),
+    }),
+    [
+      "GET",
+      "/wp-json/stockland/v16/agent/insights",
+      "period=7d",
+      "1795910400",
+      "0123456789abcdef0123456789abcdef",
+      "report-0123456789abcdef",
+      "a".repeat(64),
+    ].join("\n"),
+  );
 });
