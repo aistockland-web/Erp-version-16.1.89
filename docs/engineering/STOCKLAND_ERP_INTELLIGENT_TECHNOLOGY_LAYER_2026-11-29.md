@@ -181,3 +181,19 @@ No Worker was deployed; no D1 database, secret, DNS change, production host conn
 - WordPress bridge contract job passed: PHP 8.3 syntax lint and dedicated Python contract assertions.
 - Earlier Worker run passed all eight steps: Node HMAC tests, Wrangler binding/type generation, local D1 migration and dry-run bundle. That pass applied to the Worker foundation before the latest bridge workflow extension.
 - The latest exact-head Worker, PHP 8.3/8.4 security/runtime and 16.2.18 disposable WordPress/database installer/E2E jobs were still running at the time of this update. They are not recorded as PASS here.
+
+
+## Exact-head verification update — current PR head
+
+- Current PR head at this record: `54e8e0c4043cf67db49183600bafceaff0dd0d9c`.
+- Intelligent Layer workflow [run 46204251720 — SUCCESS](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46204251720):
+  - Worker security/local binding job: PASS — HMAC/request contract tests, Wrangler binding/type generation, clean local D1 migration and non-deploying bundle check.
+  - WordPress read-only bridge contract: PASS — PHP 8.3 lint and least-privilege route contract assertions.
+- Free-plan Codex configuration workflow [run 46204251791 — SUCCESS](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46204251791): devcontainer/TOML, Codex sandbox roles and policy regressions pass.
+- Windows branch-folder agent contract job in [installer verification run 46204251823]: PASS.
+- The cumulative WordPress/database verification workflow [run 46204251823] is still IN PROGRESS. Disposable WordPress installation and browser/business/backup/restore steps are not all complete; no overall E2E PASS is claimed.
+- The PHP 8.3/8.4 fail-closed security gates [run 46204251772] are still IN PROGRESS; no overall security PASS is claimed.
+- Separate earlier Worker foundation run [46203996367] was a successful eight-step pass, but run 46204251720 is the newer exact-head Worker + bridge verification.
+- Repository compare remains based on exact source commit `b61cd19614a64194cc46e89a60d968f6b6695e7e`, with 28 commits ahead and 0 behind at the last comparison.
+
+These outcomes verify source and CI behavior only. They do not establish a production deployment, a configured WordPress service account, or a live agent session.
