@@ -51,7 +51,7 @@ const fail = (message) => {
       page.waitForURL((url) => url.pathname.includes('/wp-admin/'), { waitUntil: 'domcontentloaded' }),
       page.locator('#wp-submit').click(),
     ]);
-    pass('disposable Owner/administrator login');
+    pass('disposable ERP Management-role login');
 
     await page.goto(at('/stockland-erp-app/'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => {
