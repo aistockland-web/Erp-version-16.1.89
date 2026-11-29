@@ -224,7 +224,7 @@ export function buildInsightsUrl(baseUrl) {
 export function isSafeInsightsPayload(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
 
-  const allowed = [
+  if (!hasExactKeys(value, [
     "agent_contract",
     "branches",
     "categories",
@@ -233,10 +233,11 @@ export function isSafeInsightsPayload(value) {
     "range",
     "source",
     "trend",
-  ];
-  if (Object.keys(value).some((key) => !allowed.includes(key))) return false;
+  ])) return false;
+
   if (
     !value.agent_contract ||
+    !hasExactKeys(value.agent_contract, ["mode", "source", "version"]) ||
     value.agent_contract.version !== 1 ||
     value.agent_contract.mode !== "READ_ONLY_AGGREGATES" ||
     value.agent_contract.source !== "CLOSED_RETAIL_SALES_ONLY" ||
@@ -244,7 +245,9 @@ export function isSafeInsightsPayload(value) {
     !Array.isArray(value.categories) ||
     !Array.isArray(value.branches) ||
     !value.range ||
+    !hasExactKeys(value.range, ["from", "month_from", "to"]) ||
     !value.filters ||
+    !hasExactKeys(value.filters, ["location_id", "period"]) ||
     typeof value.generated_at !== "string" ||
     value.source !== "CLOSED_RETAIL_SALES_ONLY"
   ) return false;
@@ -255,25 +258,41 @@ export function isSafeInsightsPayload(value) {
     value.branches.length > 12
   ) return false;
 
-  const finiteValues = [
-    ...value.trend.map((row) => row?.sales),
-    ...value.categories.map((row) => row?.sales),
-    ...value.branches.map((row) => row?.sales),
-  ];
-  if (finiteValues.some((number) => typeof number !== "number" || !Number.isFinite(number))) {
-    return false;
-  }
-
   if (
-    value.trend.some((row) => typeof row?.date !== "string") ||
-    value.categories.some((row) => typeof row?.category !== "string") ||
+    value.trend.some((row) =>
+      !row ||
+      !hasExactKeys(row, ["date", "sales"]) ||
+      typeof row.date !== "string" ||
+      !isFiniteNumber(row.sales)
+    ) ||
+    value.categories.some((row) =>
+      !row ||
+      !hasExactKeys(row, ["category", "sales"]) ||
+      typeof row.category !== "string" ||
+      !isFiniteNumber(row.sales)
+    ) ||
     value.branches.some((row) =>
-      !Number.isSafeInteger(row?.location_id) ||
-      typeof row?.location_name !== "string"
+      !row ||
+      !hasExactKeys(row, ["location_id", "location_name", "sales"]) ||
+      !Number.isSafeInteger(row.location_id) ||
+      typeof row.location_name !== "string" ||
+      !isFiniteNumber(row.sales)
     )
   ) return false;
 
   return true;
+}
+
+function hasExactKeys(value, expected) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const actual = Object.keys(value).sort();
+  const wanted = [...expected].sort();
+  return actual.length === wanted.length &&
+    actual.every((key, index) => key === wanted[index]);
+}
+
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function bytesToHex(bytes) {
