@@ -2035,7 +2035,7 @@ class Stockland_REST_Accounting extends Stockland_REST_Base {
 				foreach ( $clean as $line_no => $line ) {
 					$on_hand = (float) Stockland_DB::read_var( $wpdb->prepare( 'SELECT COALESCE(SUM(physical_qty),0) FROM %i WHERE location_id=%d AND sku=%s FOR UPDATE', $balances_table, (int) $location, $line['sku'] ) );
 					if ( $on_hand + 0.00001 < (float) $line['quantity'] ) {
-						throw new Exception( 'Insufficient stock for ' . $line['sku'] . ' at the invoicing location: ' . $on_hand . ' available, ' . $line['quantity'] . ' invoiced.' );
+						throw new Exception( esc_html( 'Insufficient stock for ' . $line['sku'] . ' at the invoicing location: ' . $on_hand . ' available, ' . $line['quantity'] . ' invoiced.' ) );
 					}
 					$moved = Stockland_Ledger::post_wholesale_sale(
 						array(
@@ -2048,7 +2048,7 @@ class Stockland_REST_Accounting extends Stockland_REST_Base {
 						$user_id
 					);
 					if ( false === $moved ) {
-						throw new Exception( 'Could not post the stock movement for ' . $line['sku'] . '.' );
+						throw new Exception( esc_html( 'Could not post the stock movement for ' . $line['sku'] . '.' ) );
 					}
 					$cogs = Stockland_Money::add( $cogs, Stockland_Money::multiply( $line['quantity'], $line['product']['purchase_cost'] ?? 0 ) );
 				}

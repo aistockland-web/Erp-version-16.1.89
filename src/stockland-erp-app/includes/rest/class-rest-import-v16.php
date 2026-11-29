@@ -2913,7 +2913,7 @@ class Stockland_REST_Import_V16 {
 					throw new Exception( 'Invalid Product Master row #' . $row['row_number'] . '.' );
 				}
 				if ( ! Stockland_Product_Service::valid_sku( $sku ) ) {
-					throw new Exception( 'Invalid Product Master SKU ' . $sku . '. ' . Stockland_Product_Service::sku_rule_text() );
+					throw new Exception( esc_html( 'Invalid Product Master SKU ' . $sku . '. ' . Stockland_Product_Service::sku_rule_text() ) );
 				}
 				if ( '' !== $old_sku && $old_sku !== $sku ) {
 					$prior = Stockland_DB::get_product( $old_sku );

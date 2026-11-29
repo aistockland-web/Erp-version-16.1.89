@@ -73,7 +73,7 @@ class Stockland_Product_Service {
 			throw new Exception( 'variant_id, new SKU and reason are required.' );
 		}
 		if ( ! self::valid_sku( $new_sku ) ) {
-			throw new Exception( self::sku_rule_text() );
+			throw new Exception( esc_html( self::sku_rule_text() ) );
 		}
 		$products = Stockland_DB::table( 'products' );
 		$history  = Stockland_DB::table( 'product_sku_history' );
