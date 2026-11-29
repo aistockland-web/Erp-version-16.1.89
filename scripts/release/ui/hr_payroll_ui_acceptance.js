@@ -112,8 +112,6 @@ const fail = (message) => {
     await form.locator('[name="idempotency_key"]').fill('hr-payroll-ui-smoke-202612');
     await form.locator('button[type="submit"]').click();
 
-    const payrollSection = page.locator('#hrPage details.sl-hrlc-section')
-      .filter({ hasText: 'Frozen payroll runs & legal gate' }).first();
     if (!(await payrollSection.evaluate((el) => el.open))) {
       await payrollSection.locator(':scope > summary').click();
     }
