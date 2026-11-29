@@ -67,11 +67,11 @@ const fail = (message) => {
     const uiDiagnostic = await page.evaluate(async () => {
       const app = window.StocklandApp || {};
       const content = document.querySelector('#sl-content .sl-content-inner');
-      const apiBaseValue = String(app.api_v16 || String(app.api || '').replace(/\\/v1\\/?$/, '/v16'));
+      const apiBaseValue = String(app.api_v16 || String(app.api || '').replace('/v1', '/v16'));
       let setup = { error: 'REST base unavailable' };
       try {
         const apiBase = new URL(apiBaseValue, window.location.href);
-        apiBase.pathname = apiBase.pathname.replace(/\\/+$/, '') + '/setup/status';
+        apiBase.pathname = apiBase.pathname.replace(/\/+$/, '') + '/setup/status';
         const response = await fetch(apiBase.href, {
           method: 'GET',
           credentials: 'same-origin',
