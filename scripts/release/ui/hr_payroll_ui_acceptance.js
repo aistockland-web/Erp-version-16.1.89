@@ -35,6 +35,14 @@ const fail = (message) => {
     page.on('console', (message) => {
       if (message.type() === 'error') fail('browser console error: ' + message.text());
     });
+    page.on('requestfailed', (request) => {
+      if (/hr|payroll/i.test(request.url())) fail('HR/payroll request failed: ' + request.method() + ' ' + request.url() + ' :: ' + (request.failure()?.errorText || 'unknown'));
+    });
+    page.on('response', (response) => {
+      if (/hr|payroll/i.test(response.url()) && response.status() >= 400) {
+        fail('HR/payroll HTTP ' + response.status() + ': ' + response.url());
+      }
+    });
 
     await page.goto(at('/wp-login.php'), { waitUntil: 'domcontentloaded' });
     await page.locator('#user_login').fill(user);
@@ -56,8 +64,16 @@ const fail = (message) => {
     if (!(await hrEntry.count())) throw new Error('enabled HR navigation/action is not visible after the schema E2E');
     await hrEntry.click();
     await page.waitForFunction(() => {
-      return document.querySelector('#hrPage')?.innerText.includes('Frozen payroll runs & legal gate');
+      const text = document.querySelector('#hrPage')?.innerText || '';
+      return text.includes('Frozen payroll runs & legal gate') || text.includes('HR & Payroll unavailable:');
     }, null, { timeout: 45000 });
+    const hrBootText = await page.locator('#hrPage').innerText();
+    if (hrBootText.includes('HR & Payroll unavailable:')) {
+      throw new Error('HR lifecycle bootstrap failed: ' + hrBootText.slice(0, 1600));
+    }
+    if (!hrBootText.includes('Frozen payroll runs & legal gate')) {
+      throw new Error('HR lifecycle UI did not finish rendering: ' + hrBootText.slice(0, 1600));
+    }
     pass('enabled HR & Payroll workspace rendered after lifecycle schema approval');
 
     const hrRoot = page.locator('#hrPage');
@@ -142,8 +158,13 @@ const fail = (message) => {
     await page.waitForFunction(() => window.StocklandApp?.user?.logged_in === true, null, { timeout: 45000 });
     await page.locator('[data-view="hr"]:visible').first().click();
     await page.waitForFunction(() => {
-      return document.querySelector('#hrPage')?.innerText.includes('Frozen payroll runs & legal gate');
+      const text = document.querySelector('#hrPage')?.innerText || '';
+      return text.includes('Frozen payroll runs & legal gate') || text.includes('HR & Payroll unavailable:');
     }, null, { timeout: 45000 });
+    const persistedBootText = await page.locator('#hrPage').innerText();
+    if (!persistedBootText.includes('Frozen payroll runs & legal gate')) {
+      throw new Error('HR lifecycle UI failed after reload: ' + persistedBootText.slice(0, 1600));
+    }
     const persistedSection = page.locator('#hrPage details.sl-hrlc-section')
       .filter({ hasText: 'Frozen payroll runs & legal gate' }).first();
     if (!(await persistedSection.evaluate((el) => el.open))) {
