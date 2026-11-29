@@ -71,3 +71,20 @@ WordPress Application Passwords are a WordPress core feature (introduced in Word
 **Hosting compatibility is a separate gate.** InfinityFree's own free-hosting support notice says its browser-security layer blocks automated inbound API clients, including WordPress REST API, cURL and third-party services. If the ERP origin is on that free-hosting service, the current Worker-to-WordPress bridge is not expected to work there unless the provider supplies a supported exception or the ERP uses a hosting route that officially permits authenticated REST requests. Do not try to bypass the browser-security challenge. See the [provider's API-access notice](https://forum.infinityfree.com/t/why-isnt-api-access-working-on-my-website/115198/1).
 
 No Application Password, HMAC secret, D1 database, Workflow resource or Worker deployment is created by this source project. The Owner must verify the real hosting path before provisioning any credentials.
+
+
+## Connector-gated document intake — contract only, disabled
+
+The machine-readable contract is `contracts/document-intake.v1.json`. It is a specification and regression guard, **not an active connector, downloader, importer or posting workflow**.
+
+- Gmail runtime OAuth and Owner-approved label scope are not configured. The available ChatGPT Gmail connector has not been used to read a mailbox for this project.
+- No supported Google Drive connector is available in the current connected tool inventory. No Drive file or metadata has been read.
+- Both sources are read-only by contract. Mark-read, label mutation, move, delete, send, reply, forward, create, update, trash and share operations are forbidden.
+- An authorized ERP user must explicitly select exactly one destination: `DAILY_SALES`, `PRODUCT_MASTER` or `RECEIVING`. The model may suggest but may not infer or select a destination; missing, ambiguous or unsupported destinations fail closed.
+- Daily POS may only prepare the existing preview route. The assigned Branch Manager remains the final and sole release approver.
+- Product Master may only prepare its existing preview route. Existing Management/Owner commit authority remains; Product Master cannot set physical stock.
+- Receiving remains Management entry → separate Owner approval → active Warehouse Manager acceptance against an approved Central Warehouse PO. The document-intake layer cannot call the receive route; free-form legacy receipt creation/completion remains rejected.
+- Attachment bytes, message bodies, source identifiers and document content are not sent to the Worker, D1, execution logs or model prompts. File download stays disabled until an Owner-approved encrypted/private storage path, key rotation, recovery and encrypted-backup controls exist. Any later source identity and SHA-256 audit record belongs in the ERP-controlled audit store, not D1.
+- Worker `INTAKE_VALIDATE` remains `WAITING_FOR_ERP_BRIDGE`; the dispatch body remains only `erp_job_id` and `operation`. No generic SQL/CRUD route, direct MySQL access or business posting capability is introduced.
+
+Enablement requires an approved Gmail runtime connector and label scope, a supported Drive connector and folder scope, approved encrypted private storage/recovery, explicit destination selection, ERP profile/location authorization, an ERP-controlled source audit record, and separate exact-head tests. Until those gates exist, the only implemented Worker operation remains read-only `ERP_REPORT_READ`.
