@@ -119,7 +119,7 @@ class DocumentIntakeContractTests(unittest.TestCase):
         destination = self.contract["destinations"]["RECEIVING"]
         receive_route = self.route_block(
             self.accounting,
-            r"/accounting/purchase-orders/(?P<id>\\d+)/receive",
+            r"/accounting/purchase-orders/(?P<id>\d+)/receive",
         )
         start = self.accounting.index("public function purchase_order_receive(")
         end = self.accounting.find("\n\tpublic function ", start + 1)
