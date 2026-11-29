@@ -197,3 +197,8 @@ No Worker was deployed; no D1 database, secret, DNS change, production host conn
 - Repository compare remains based on exact source commit `b61cd19614a64194cc46e89a60d968f6b6695e7e`, with 28 commits ahead and 0 behind at the last comparison.
 
 These outcomes verify source and CI behavior only. They do not establish a production deployment, a configured WordPress service account, or a live agent session.
+
+
+## Repository connector branch-scope correction
+
+During the response-contract test extraction, the GitHub file-creation connector placed two newly-created helper files on the repository default branch despite the supplied working-branch parameter. This was detected by comparing commit ancestry and verifying the PR branch did not contain those files. Both files were immediately deleted from the default branch; a read-back confirmed both paths are absent there. The final response-contract helpers and tests are now embedded in existing `src/security.js` and `test/security.test.js` files on the dedicated working branch. No ERP PHP source, installer ZIP, manifest, or production data was changed by this correction. The default branch history retains the add/delete commits; its current file tree no longer contains either helper file.
