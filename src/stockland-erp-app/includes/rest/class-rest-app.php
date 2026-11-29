@@ -3118,11 +3118,99 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	 *
 	 * @return bool Whether the current service account may use the read-only agent bridge.
 	 */
-	public function can_use_agent_bridge() {
+	/**
+	 * Validates the external orchestrator's signed, read-only bridge request.
+	 *
+	 * @param WP_REST_Request $request Signed GET request.
+	 * @return bool|WP_Error Whether the request has a fresh, valid HMAC and nonce.
+	 */
+	private function verify_agent_bridge_signature( WP_REST_Request $request ) {
+		$secret = defined( 'STOCKLAND_AGENT_BRIDGE_SECRET' ) ? (string) STOCKLAND_AGENT_BRIDGE_SECRET : '';
+		if ( strlen( $secret ) < 32 ) {
+			return new WP_Error( 'agent_bridge_not_configured', 'The Stockland agent bridge signature secret is not configured.', array( 'status' => 503 ) );
+		}
+
+		$timestamp       = (string) $request->get_header( 'x-stockland-timestamp' );
+		$nonce           = (string) $request->get_header( 'x-stockland-nonce' );
+		$idempotency_key = (string) $request->get_header( 'x-stockland-idempotency-key' );
+		$signature       = (string) $request->get_header( 'x-stockland-signature' );
+
+		if ( ! preg_match( '/^[0-9]{10}$/', $timestamp ) ) {
+			return new WP_Error( 'agent_bridge_timestamp_invalid', 'The agent bridge timestamp is invalid.', array( 'status' => 401 ) );
+		}
+		$now = time();
+		if ( abs( $now - (int) $timestamp ) > 300 ) {
+			return new WP_Error( 'agent_bridge_timestamp_expired', 'The agent bridge request has expired.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9_-]{16,128}$/', $nonce ) ) {
+			return new WP_Error( 'agent_bridge_nonce_invalid', 'The agent bridge nonce is invalid.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9._:-]{8,128}$/', $idempotency_key ) ) {
+			return new WP_Error( 'agent_bridge_idempotency_invalid', 'The agent bridge idempotency key is invalid.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[a-f0-9]{64}$/i', $signature ) ) {
+			return new WP_Error( 'agent_bridge_signature_invalid', 'The agent bridge signature is invalid.', array( 'status' => 401 ) );
+		}
+
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+		$query       = $request->get_query_params();
+		if ( ! is_array( $query ) ) {
+			return new WP_Error( 'agent_bridge_query_invalid', 'The agent bridge query is invalid.', array( 'status' => 400 ) );
+		}
+		ksort( $query, SORT_STRING );
+		foreach ( $query as $value ) {
+			if ( ! is_scalar( $value ) ) {
+				return new WP_Error( 'agent_bridge_query_invalid', 'Only scalar query parameters are accepted.', array( 'status' => 400 ) );
+			}
+		}
+		$query_string = http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+		$body_hash    = hash( 'sha256', (string) $request->get_body() );
+		$canonical    = implode(
+			"\n",
+			array(
+				strtoupper( $request->get_method() ),
+				$path,
+				$query_string,
+				$timestamp,
+				$nonce,
+				$idempotency_key,
+				$body_hash,
+			)
+		);
+		$expected_signature = hash_hmac( 'sha256', $canonical, $secret );
+		if ( ! hash_equals( $expected_signature, strtolower( $signature ) ) ) {
+			return new WP_Error( 'agent_bridge_signature_mismatch', 'The agent bridge signature could not be verified.', array( 'status' => 401 ) );
+		}
+
+		global $wpdb;
+		$nonce_prefix = 'stockland_agent_nonce_';
+		$cleanup      = $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d LIMIT 100",
+				$wpdb->options,
+				$wpdb->esc_like( $nonce_prefix ) . '%',
+				$now
+			)
+		);
+		if ( false === $cleanup ) {
+			return new WP_Error( 'agent_bridge_nonce_store_unavailable', 'The agent bridge replay store is unavailable.', array( 'status' => 503 ) );
+		}
+		$nonce_option = $nonce_prefix . hash( 'sha256', $nonce );
+		if ( ! add_option( $nonce_option, (string) ( $now + 600 ), '', false ) ) {
+			return new WP_Error( 'agent_bridge_replay_detected', 'The agent bridge nonce has already been used.', array( 'status' => 409 ) );
+		}
+		return true;
+	}
+
+	public function can_use_agent_bridge( $request ) {
 		if ( ! is_user_logged_in() || ! current_user_can( 'stockland_use_agent_bridge' ) ) {
 			return false;
 		}
-		return true === Stockland_Authority::assert_profile();
+		if ( true !== Stockland_Authority::assert_profile() ) {
+			return false;
+		}
+		return $request instanceof WP_REST_Request ? $this->verify_agent_bridge_signature( $request ) : false;
 	}
 
 	/**
