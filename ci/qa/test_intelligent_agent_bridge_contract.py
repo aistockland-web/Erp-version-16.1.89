@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-app.php"
 ROLE_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-roles.php"
 WORKFLOW_SOURCE = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "workflow.js"
+SECURITY_SOURCE = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "security.js"
+IMPORT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-import-v16.php"
+RECEIPT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-receipts.php"
+ACCOUNTING_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-accounting.php"
 
 
 class AgentBridgeContractTests(unittest.TestCase):
@@ -16,6 +20,10 @@ class AgentBridgeContractTests(unittest.TestCase):
         cls.source = SOURCE.read_text(encoding="utf-8")
         cls.roles = ROLE_SOURCE.read_text(encoding="utf-8")
         cls.workflow = WORKFLOW_SOURCE.read_text(encoding="utf-8")
+        cls.security = SECURITY_SOURCE.read_text(encoding="utf-8")
+        cls.imports = IMPORT_SOURCE.read_text(encoding="utf-8")
+        cls.receipts = RECEIPT_SOURCE.read_text(encoding="utf-8")
+        cls.accounting = ACCOUNTING_SOURCE.read_text(encoding="utf-8")
 
     def test_route_is_get_only_and_uses_a_dedicated_capability(self):
         self.assertIn("'/agent/insights'", self.source)
@@ -72,6 +80,84 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("CAST(option_value AS UNSIGNED)", method)
         self.assertIn("add_option( $nonce_option", method)
         self.assertIn("hash( 'sha256', $nonce )", method)
+
+
+    @staticmethod
+    def route_block(source, path):
+        marker = f"'{path}'"
+        route_position = source.index(marker)
+        route_start = source.rfind("register_rest_route(", 0, route_position)
+        route_end = source.find("register_rest_route(", route_position)
+        if route_end < 0:
+            route_end = len(source)
+        return source[route_start:route_end]
+
+    def test_daily_pos_preview_and_release_are_separate_and_branch_manager_only(self):
+        preview = self.route_block(self.imports, "/import/daily-sales/preview")
+        release = self.route_block(self.imports, "/import/daily-sales/commit")
+        self.assertIn("daily_preview", preview)
+        self.assertIn("capability_daily", preview)
+        self.assertIn("daily_commit", release)
+        self.assertIn("capability_daily_commit", release)
+        self.assertIn("'import_type'        => 'DAILY_SALES'", self.imports)
+        self.assertIn("stage_import_rows( $job_id, $staged, 'DAILY_SALES' )", self.imports)
+
+        start = self.imports.index("public function capability_daily_commit(")
+        end = self.imports.index("public function capability_job_cancel(", start)
+        permission = self.imports[start:end]
+        self.assertIn("Stockland_Authority::can_daily_commit()", permission)
+        self.assertIn("Only an assigned Branch Manager may post", permission)
+
+    def test_product_master_preview_and_commit_remain_a_separate_staging_path(self):
+        preview = self.route_block(self.imports, "/import/products/preview")
+        commit = self.route_block(self.imports, "/import/products/commit")
+        self.assertIn("product_preview", preview)
+        self.assertIn("capability_product", preview)
+        self.assertIn("product_commit", commit)
+        self.assertIn("capability_product", commit)
+        self.assertIn("'import_type'        => 'PRODUCT_MASTER'", self.imports)
+        self.assertIn("stage_import_rows( $job_id, $staged, 'PRODUCT_MASTER' )", self.imports)
+        self.assertIn("WHERE id=%d AND import_type='PRODUCT_MASTER'", self.imports)
+        for stock_field in ("initial_stock", "opening_stock", "stock_quantity", "quantity", "qty", "stock"):
+            self.assertIn(stock_field, self.imports)
+
+    def test_receiving_requires_the_approved_purchase_order_path(self):
+        receive = self.route_block(
+            self.accounting,
+            r"/accounting/purchase-orders/(?P<id>\d+)/receive",
+        )
+        self.assertIn("purchase_order_receive", receive)
+        self.assertIn("can_receive_external_purchase_order", receive)
+
+        start = self.accounting.index("public function purchase_order_receive(")
+        end = self.accounting.find("\n\tpublic function ", start + 1)
+        if end < 0:
+            end = len(self.accounting)
+        receive_method = self.accounting[start:end]
+        self.assertIn("Only an active Stockland Warehouse Manager", receive_method)
+        self.assertIn("owner_approval_required", receive_method)
+        self.assertIn("OWNER_APPROVED", receive_method)
+        self.assertIn("PARTIALLY_RECEIVED", receive_method)
+        self.assertIn("request_key", receive_method)
+
+        for method_name in ("public function create_receipt(", "public function complete_receipt("):
+            method_start = self.receipts.index(method_name)
+            method_end = self.receipts.find("\n\tpublic function ", method_start + 1)
+            if method_end < 0:
+                method_end = self.receipts.find("\n\tprivate function ", method_start + 1)
+            if method_end < 0:
+                method_end = len(self.receipts)
+            legacy_method = self.receipts[method_start:method_end]
+            self.assertIn("purchase_order_required", legacy_method)
+            self.assertIn("'status' => 409", legacy_method)
+
+    def test_external_intake_stays_disabled_until_its_own_bridge_contract_exists(self):
+        self.assertIn('"INTAKE_VALIDATE"', self.security)
+        self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.security)
+        self.assertIn('if (operation !== "ERP_REPORT_READ")', self.workflow)
+        self.assertIn('status: "WAITING_FOR_ERP_BRIDGE"', self.workflow)
+        for route in ("/import/daily-sales", "/import/products", "/accounting/purchase-orders"):
+            self.assertNotIn(route, self.workflow)
 
 
 if __name__ == "__main__":
