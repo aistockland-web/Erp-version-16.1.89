@@ -305,9 +305,10 @@ jobs:
           # The earlier browser smoke proves HR remains hidden before schema approval.
           # After S16, exercise the enabled HR/payroll UI using synthetic disposable fixtures.
           QA_PAYROLL_UI_PASSWORD="$(openssl rand -hex 18)"
-          wp --path=/tmp/wp --allow-root user update admin --user_pass="$QA_PAYROLL_UI_PASSWORD" >/dev/null
+          wp --path=/tmp/wp --allow-root user get pay-mgmt --field=ID >/dev/null
+          wp --path=/tmp/wp --allow-root user update pay-mgmt --user_pass="$QA_PAYROLL_UI_PASSWORD" >/dev/null
           NODE_PATH=/tmp/stockland-playwright/node_modules node scripts/release/ui/hr_payroll_ui_acceptance.js \
-            http://127.0.0.1:8080 admin "$QA_PAYROLL_UI_PASSWORD" /tmp/hr-payroll-ui.png 2>&1 | tee /tmp/hr-payroll-ui.log
+            http://127.0.0.1:8080 pay-mgmt "$QA_PAYROLL_UI_PASSWORD" /tmp/hr-payroll-ui.png 2>&1 | tee /tmp/hr-payroll-ui.log
           unset QA_PAYROLL_UI_PASSWORD
           grep -q "RESULT PASS: HR/payroll post-schema UI" /tmp/hr-payroll-ui.log
 
