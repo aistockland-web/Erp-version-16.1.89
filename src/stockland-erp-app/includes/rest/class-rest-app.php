@@ -3151,6 +3151,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			'mode'    => 'READ_ONLY_AGGREGATES',
 			'source'  => 'CLOSED_RETAIL_SALES_ONLY',
 		);
+		$data['source']       = 'CLOSED_RETAIL_SALES_ONLY';
 		$data['generated_at'] = current_time( 'c' );
 
 		return rest_ensure_response( $data );
