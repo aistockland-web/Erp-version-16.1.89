@@ -21,6 +21,26 @@ export function canonicalRequest({
   ].join("\n");
 }
 
+export function canonicalBridgeRequest({
+  method,
+  pathname,
+  query,
+  timestamp,
+  nonce,
+  idempotencyKey,
+  bodyHash,
+}) {
+  return [
+    String(method).toUpperCase(),
+    pathname,
+    query || "",
+    timestamp,
+    nonce,
+    idempotencyKey,
+    bodyHash,
+  ].join("\n");
+}
+
 export async function sha256Hex(value) {
   const bytes = typeof value === "string" ? encoder.encode(value) : value;
   const digest = await crypto.subtle.digest("SHA-256", bytes);
