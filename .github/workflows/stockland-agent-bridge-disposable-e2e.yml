@@ -24,12 +24,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: stockland-agent-bridge-e2e-\${{ github.event.pull_request.number || github.ref }}
+  group: stockland-agent-bridge-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: WordPress + \${{ matrix.db }} + PHP \${{ matrix.php }}
+    name: WordPress + ${{ matrix.db }} + PHP ${{ matrix.php }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -54,7 +54,7 @@ jobs:
             php: "8.4"
     services:
       database:
-        image: \${{ matrix.image }}
+        image: ${{ matrix.image }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MARIADB_ROOT_PASSWORD: root
@@ -73,15 +73,15 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: \${{ matrix.php }}
+          php-version: ${{ matrix.php }}
           extensions: mysqli, mbstring, xml, zip, curl, gd
           ini-values: upload_max_filesize=16M, post_max_size=20M, memory_limit=512M, max_execution_time=60
           tools: none
 
       - name: Assert exact PHP and database runtime
         env:
-          EXPECTED_PHP: \${{ matrix.php }}
-          EXPECTED_DB: \${{ matrix.expected_db }}
+          EXPECTED_PHP: ${{ matrix.php }}
+          EXPECTED_DB: ${{ matrix.expected_db }}
         run: |
           set -euo pipefail
           db_version="$(mysql -h 127.0.0.1 -uroot -proot -Nse 'SELECT VERSION()')"
