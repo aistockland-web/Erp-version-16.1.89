@@ -384,13 +384,13 @@ export function isSafeInventoryPayload(value) {
 
   const seenLocations = new Set();
   const sums = {
-    active_catalog_sku_count: 0,
     physical_units: 0,
     reserved_units: 0,
     available_units: 0,
     inbound_units: 0,
     over_reserved_sku_count: 0,
   };
+  let globalCatalogCount = null;
   for (const row of value.locations) {
     if (!row || !hasExactKeys(row, locationKeys)) return false;
     if (
@@ -410,10 +410,16 @@ export function isSafeInventoryPayload(value) {
       !isFiniteNonNegative(row.available_units) ||
       !isFiniteNonNegative(row.inbound_units)
     ) return false;
+    if (globalCatalogCount === null) {
+      globalCatalogCount = row.active_catalog_sku_count;
+    } else if (row.active_catalog_sku_count !== globalCatalogCount) {
+      return false;
+    }
     seenLocations.add(row.location_id);
     for (const key of Object.keys(sums)) sums[key] += row[key];
   }
 
+  if (value.totals.active_catalog_sku_count !== (globalCatalogCount ?? 0)) return false;
   for (const key of Object.keys(sums)) {
     if (Math.abs(sums[key] - value.totals[key]) > 0.0001) return false;
   }
