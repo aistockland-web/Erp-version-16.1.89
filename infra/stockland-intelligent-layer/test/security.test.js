@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildInsightsUrl,
+  buildInventoryInsightsUrl,
   canonicalBridgeRequest,
   canonicalQueryString,
   canonicalRequest,
@@ -10,6 +11,7 @@ import {
   sha256Hex,
   signCanonicalRequest,
   isSafeInsightsPayload,
+  isSafeInventoryPayload,
   validateDispatchPayload,
   verifySignedRequest,
 } from "../src/security.js";
@@ -137,6 +139,11 @@ test("dispatch payload rejects extra fields and unknown operations", () => {
 
   assert.equal(validateDispatchPayload({
     erp_job_id: "job_00001",
+    operation: "ERP_INVENTORY_SUMMARY_READ",
+  }).ok, true);
+
+  assert.equal(validateDispatchPayload({
+    erp_job_id: "job_00001",
     operation: "ERP_REPORT_READ",
     prompt: "untrusted content",
   }).ok, false);
@@ -178,6 +185,40 @@ function safeAggregatePayload() {
     filters: { period: "7d", location_id: 0 },
     source: "CLOSED_RETAIL_SALES_ONLY",
     generated_at: "2026-11-29T06:00:00+03:00",
+  };
+}
+
+
+function safeInventoryPayload() {
+  const location = {
+    location_id: 4,
+    location_name: "MEXICO BRANCH",
+    location_type: "Branch",
+    active_catalog_sku_count: 12,
+    physical_units: 42.5,
+    reserved_units: 5,
+    available_units: 37.5,
+    inbound_units: 2,
+    over_reserved_sku_count: 0,
+  };
+  return {
+    agent_contract: {
+      version: 1,
+      mode: "READ_ONLY_AGGREGATES",
+      source: "ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT",
+    },
+    locations: [location],
+    totals: {
+      location_count: 1,
+      active_catalog_sku_count: 12,
+      physical_units: 42.5,
+      reserved_units: 5,
+      available_units: 37.5,
+      inbound_units: 2,
+      over_reserved_sku_count: 0,
+    },
+    source: "ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT",
+    generated_at: "2026-11-30T08:00:00+03:00",
   };
 }
 
@@ -259,6 +300,61 @@ test("ERP bridge rejects unexpected nested identity fields", () => {
   const range = safeAggregatePayload();
   range.range.internal_reference = "private";
   assert.equal(isSafeInsightsPayload(range), false);
+});
+
+
+test("inventory bridge URL preserves WordPress subdirectory and forces HTTPS", () => {
+  assert.equal(
+    buildInventoryInsightsUrl("https://erp.example/stockland/"),
+    "https://erp.example/stockland/wp-json/stockland/v16/agent/inventory-insights",
+  );
+  assert.throws(() => buildInventoryInsightsUrl("http://erp.example"));
+  assert.throws(() => buildInventoryInsightsUrl("https://user:pass@erp.example"));
+  assert.throws(() => buildInventoryInsightsUrl("https://erp.example?debug=1"));
+  assert.throws(() => buildInventoryInsightsUrl("https://erp.example/#fragment"));
+});
+
+test("ERP inventory bridge accepts only scoped aggregate totals", () => {
+  assert.equal(isSafeInventoryPayload(safeInventoryPayload()), true);
+});
+
+test("ERP inventory bridge rejects SKU, personal fields, invalid totals and oversized results", () => {
+  const sku = safeInventoryPayload();
+  sku.locations[0].sku = "STK-001";
+  assert.equal(isSafeInventoryPayload(sku), false);
+
+  const privateField = safeInventoryPayload();
+  privateField.locations[0].employee_name = "private";
+  assert.equal(isSafeInventoryPayload(privateField), false);
+
+  const mismatchedTotals = safeInventoryPayload();
+  mismatchedTotals.totals.available_units = 999;
+  assert.equal(isSafeInventoryPayload(mismatchedTotals), false);
+
+  const oversized = safeInventoryPayload();
+  oversized.locations = Array.from({ length: 51 }, (_, index) => ({
+    ...safeInventoryPayload().locations[0],
+    location_id: index + 1,
+  }));
+  oversized.totals.location_count = 51;
+  assert.equal(isSafeInventoryPayload(oversized), false);
+});
+
+test("PHP and Worker use the same signed inventory bridge HMAC test vector", async () => {
+  const secret = "stockland-cross-language-bridge-secret-32chars";
+  const canonical = [
+    "GET",
+    "/wp-json/stockland/v16/agent/inventory-insights",
+    "",
+    "1795910400",
+    "0123456789abcdef0123456789abcdef",
+    "inventory-0123456789abcdef",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  ].join("\n");
+  assert.equal(
+    await signCanonicalRequest(secret, canonical),
+    "202b11d0ea8dabff0253a81940a73258152e1db3595a8f48746bf4243ccf3cdd",
+  );
 });
 
 test("Worker query canonicalization matches WordPress RFC3986 ordering", () => {
