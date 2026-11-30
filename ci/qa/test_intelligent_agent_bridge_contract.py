@@ -14,6 +14,7 @@ IMPORT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "clas
 RECEIPT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-receipts.php"
 ACCOUNTING_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-accounting.php"
 INVENTORY_CONTRACT = ROOT / "infra" / "stockland-intelligent-layer" / "contracts" / "inventory-summary-read.v1.json"
+INVENTORY_MIGRATION = ROOT / "infra" / "stockland-intelligent-layer" / "migrations" / "0003_inventory_summary_read.sql"
 
 
 class AgentBridgeContractTests(unittest.TestCase):
@@ -27,6 +28,7 @@ class AgentBridgeContractTests(unittest.TestCase):
         cls.receipts = RECEIPT_SOURCE.read_text(encoding="utf-8")
         cls.accounting = ACCOUNTING_SOURCE.read_text(encoding="utf-8")
         cls.inventory_contract = json.loads(INVENTORY_CONTRACT.read_text(encoding="utf-8"))
+        cls.inventory_migration = INVENTORY_MIGRATION.read_text(encoding="utf-8")
 
     def test_route_is_get_only_and_uses_a_dedicated_capability(self):
         self.assertIn("'/agent/insights'", self.source)
@@ -88,8 +90,37 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("sku", contract["response"]["forbidden_fields"])
         self.assertIn("employee", contract["response"]["forbidden_fields"])
         self.assertEqual(contract["runtime"], "SOURCE_ONLY_NOT_DEPLOYED")
+        self.assertEqual(contract["authorization"]["capability"], "stockland_use_agent_bridge")
+        self.assertEqual(contract["authorization"]["scope"], "ACTIVE_BRANCH_OR_WAREHOUSE_ASSIGNMENTS_ONLY")
+        self.assertEqual(contract["authorization"]["company_wide_roles_denied"], ["owner", "management", "auditor"])
+        self.assertEqual(contract["authorization"]["allowed_query_parameters"], [])
+        self.assertEqual(contract["response"]["catalog_count_total_semantics"], "GLOBAL_COUNT_ONCE")
+        self.assertTrue(contract["response"]["no_row_level_data"])
+        self.assertIn("ERP_INVENTORY_SUMMARY_READ", self.inventory_migration)
+        self.assertIn("workflow_requests_new", self.inventory_migration)
+        self.assertIn("CREATE INDEX IF NOT EXISTS idx_workflow_requests_status_updated", self.inventory_migration)
+        self.assertIn("CREATE INDEX IF NOT EXISTS idx_workflow_requests_updated_at", self.inventory_migration)
 
     def test_no_agent_mutation_route_is_added(self):
+    def test_agent_bridge_rejects_company_wide_profiles_and_requires_active_assigned_primary_location(self):
+        start = self.source.index("public function can_use_agent_bridge( $request )")
+        end = self.source.index("public function agent_insights(", start)
+        method = self.source[start:end]
+        self.assertIn("Stockland_Authority::company_scope()", method)
+        self.assertIn("Stockland_Authority::profile()", method)
+        self.assertIn("Stockland_Authority::location_ids()", method)
+        self.assertIn("branch_location_id", method)
+        self.assertIn("Stockland_DB::read_var", method)
+        self.assertIn("is_active=1", method)
+
+    def test_inventory_route_rejects_all_query_filters(self):
+        start = self.source.index("private function verify_agent_bridge_signature(")
+        end = self.source.index("public function can_use_agent_bridge(", start)
+        method = self.source[start:end]
+        self.assertIn("agent/inventory-insights", method)
+        self.assertIn("agent_bridge_query_not_allowed", method)
+        self.assertIn("allowed_query_keys", method)
+
         routes = re.findall(r"register_rest_route\(\s*'stockland/v16'\s*,\s*'(/agent/[^']+)'", self.source)
         self.assertEqual(routes, ["/agent/insights", "/agent/inventory-insights"])
 

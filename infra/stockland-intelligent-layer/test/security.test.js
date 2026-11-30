@@ -318,7 +318,37 @@ test("ERP inventory bridge accepts only scoped aggregate totals", () => {
   assert.equal(isSafeInventoryPayload(safeInventoryPayload()), true);
 });
 
-test("ERP inventory bridge rejects SKU, personal fields, invalid totals and oversized results", () => {
+test("ERP inventory bridge rejects SKU, personal fields, invalid totals and oversized results",test("ERP inventory catalog count is global and counted once across locations", () => {
+  const multi = safeInventoryPayload();
+  const second = {
+    ...multi.locations[0],
+    location_id: 5,
+    location_name: "GERJI BRANCH",
+    physical_units: 8,
+    reserved_units: 1,
+    available_units: 7,
+    inbound_units: 0,
+    over_reserved_sku_count: 1,
+  };
+  multi.locations.push(second);
+  multi.totals.location_count = 2;
+  multi.totals.physical_units += second.physical_units;
+  multi.totals.reserved_units += second.reserved_units;
+  multi.totals.available_units += second.available_units;
+  multi.totals.inbound_units += second.inbound_units;
+  multi.totals.over_reserved_sku_count += second.over_reserved_sku_count;
+  assert.equal(isSafeInventoryPayload(multi), true);
+
+  const doubleCounted = JSON.parse(JSON.stringify(multi));
+  doubleCounted.totals.active_catalog_sku_count *= 2;
+  assert.equal(isSafeInventoryPayload(doubleCounted), false);
+
+  const inconsistentCatalog = JSON.parse(JSON.stringify(multi));
+  inconsistentCatalog.locations[1].active_catalog_sku_count += 1;
+  assert.equal(isSafeInventoryPayload(inconsistentCatalog), false);
+});
+
+ () => {
   const sku = safeInventoryPayload();
   sku.locations[0].sku = "STK-001";
   assert.equal(isSafeInventoryPayload(sku), false);

@@ -3547,6 +3547,17 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( ! is_array( $query ) ) {
 			return new WP_Error( 'agent_bridge_query_invalid', 'The agent bridge query is invalid.', array( 'status' => 400 ) );
 		}
+		$allowed_query_keys = array();
+		if ( preg_match( '#/agent/insights$#', $path ) ) {
+			$allowed_query_keys = array( 'location_id', 'period' );
+		} elseif ( ! preg_match( '#/agent/inventory-insights$#', $path ) ) {
+			return new WP_Error( 'agent_bridge_route_not_allowed', 'The requested agent bridge route is not allowed.', array( 'status' => 404 ) );
+		}
+		foreach ( array_keys( $query ) as $query_key ) {
+			if ( ! in_array( (string) $query_key, $allowed_query_keys, true ) ) {
+				return new WP_Error( 'agent_bridge_query_not_allowed', 'The requested agent bridge query parameter is not allowed.', array( 'status' => 400 ) );
+			}
+		}
 		ksort( $query, SORT_STRING );
 		foreach ( $query as $value ) {
 			if ( ! is_scalar( $value ) ) {
@@ -3599,6 +3610,40 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( true !== Stockland_Authority::assert_profile() ) {
 			return false;
 		}
+
+		// Only a dedicated, explicitly assigned branch/warehouse identity may use
+		// the bridge. Company-wide Owner, Management and Auditor profiles must not
+		// inherit unscoped access through scope_locations().
+		$profile = Stockland_Authority::profile();
+		if ( ! is_array( $profile ) || Stockland_Authority::company_scope() ) {
+			return false;
+		}
+		$primary_location_id   = absint( $profile['branch_location_id'] ?? 0 );
+		$assigned_location_ids = array_values(
+			array_unique(
+				array_filter(
+					array_map( 'absint', (array) Stockland_Authority::location_ids() )
+				)
+			)
+		);
+		if ( $primary_location_id <= 0 || ! in_array( $primary_location_id, $assigned_location_ids, true ) ) {
+			return false;
+		}
+
+		global $wpdb;
+		$active_primary_location = Stockland_DB::read_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE id=%d AND is_active=1 AND location_type IN (%s,%s) LIMIT 1',
+				Stockland_DB::table( 'locations' ),
+				$primary_location_id,
+				'BRANCH',
+				'WAREHOUSE'
+			)
+		);
+		if ( absint( $active_primary_location ) !== $primary_location_id ) {
+			return false;
+		}
+
 		return $request instanceof WP_REST_Request ? $this->verify_agent_bridge_signature( $request ) : false;
 	}
 
@@ -3699,7 +3744,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 
 		$location_rows = array();
 		$totals = array(
-			'location_count'          => 0,
+			'location_count'           => 0,
 			'active_catalog_sku_count' => 0,
 			'physical_units'           => 0.0,
 			'reserved_units'           => 0.0,
@@ -3707,6 +3752,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			'inbound_units'            => 0.0,
 			'over_reserved_sku_count'  => 0,
 		);
+		$catalog_count_initialized = false;
 		foreach ( (array) $rows as $row ) {
 			$location = array(
 				'location_id'              => absint( $row['location_id'] ),
@@ -3720,7 +3766,15 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				'over_reserved_sku_count'  => absint( $row['over_reserved_sku_count'] ),
 			);
 			$location_rows[] = $location;
-			foreach ( array( 'active_catalog_sku_count', 'physical_units', 'reserved_units', 'available_units', 'inbound_units', 'over_reserved_sku_count' ) as $key ) {
+			if ( ! $catalog_count_initialized ) {
+				// Product Master is global: repeat the count per location for context,
+				// but include it only once in the top-level totals.
+				$totals['active_catalog_sku_count'] = $location['active_catalog_sku_count'];
+				$catalog_count_initialized = true;
+			} elseif ( $totals['active_catalog_sku_count'] !== $location['active_catalog_sku_count'] ) {
+				return new WP_Error( 'agent_inventory_catalog_inconsistent', 'The global Product Master count was inconsistent across assigned locations.', array( 'status' => 503 ) );
+			}
+			foreach ( array( 'physical_units', 'reserved_units', 'available_units', 'inbound_units', 'over_reserved_sku_count' ) as $key ) {
 				$totals[ $key ] += $location[ $key ];
 			}
 		}

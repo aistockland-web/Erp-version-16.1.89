@@ -163,7 +163,8 @@ class DocumentIntakeContractTests(unittest.TestCase):
 
         self.assertIn('"INTAKE_VALIDATE"', self.worker_security)
         self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.worker_security)
-        self.assertIn('if (operation !== "ERP_REPORT_READ")', self.worker_workflow)
+        self.assertIn('const isInventoryRead = operation === "ERP_INVENTORY_SUMMARY_READ";', self.worker_workflow)
+        self.assertIn('if (operation !== "ERP_REPORT_READ" && !isInventoryRead)', self.worker_workflow)
         self.assertIn('"WAITING_FOR_ERP_BRIDGE"', self.worker_workflow)
         for route in (
             "/import/daily-sales",

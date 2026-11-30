@@ -41,7 +41,7 @@ function stockland_agent_bridge_qa_assert( $condition, $message ) {
 	}
 }
 
-function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capability, &$created_users, $profile_table, $user_scope_table ) {
+function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capability, &$created_users, $profile_table, $user_scope_table, $profile_role = 'branch_manager', $scope_location_ids = null ) {
 	global $wpdb;
 
 	$token = strtolower( wp_generate_password( 12, false, false ) );
@@ -64,13 +64,15 @@ function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capa
 		$user->add_cap( 'stockland_use_agent_bridge' );
 	}
 
+	$company_wide_role = in_array( $profile_role, array( 'owner', 'management', 'auditor' ), true );
+	$profile_branch_id = ! $company_wide_role && (int) $branch_id > 0 ? (int) $branch_id : null;
 	$inserted = $wpdb->insert(
 		$profile_table,
 		array(
-			'wp_user_id'        => (int) $user_id,
-			'role'              => 'branch_manager',
-			'branch_location_id'=> (int) $branch_id,
-			'is_active'         => (int) $active,
+			'wp_user_id'         => (int) $user_id,
+			'role'               => $profile_role,
+			'branch_location_id' => $profile_branch_id,
+			'is_active'          => (int) $active,
 		),
 		array( '%d', '%s', '%d', '%d' )
 	);
@@ -79,21 +81,25 @@ function stockland_agent_bridge_qa_create_user( $branch_id, $active, $grant_capa
 	}
 
 	if ( $active ) {
-		$scope_inserted = $wpdb->insert(
-			$user_scope_table,
-			array(
-				'wp_user_id' => (int) $user_id,
-				'location_id'=> (int) $branch_id,
-				'is_primary' => 1,
-				'is_active'  => 1,
-				'effective_from' => null,
-				'effective_to'   => null,
-				'created_by'     => null,
-			),
-			array( '%d', '%d', '%d', '%d', '%s', '%s', '%d' )
-		);
-		if ( false === $scope_inserted ) {
-			throw new RuntimeException( 'Could not create synthetic location scope: ' . $wpdb->last_error );
+		$scope_ids = null === $scope_location_ids ? array( (int) $branch_id ) : $scope_location_ids;
+		$scope_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $scope_ids ) ) ) );
+		foreach ( $scope_ids as $scope_location_id ) {
+			$scope_inserted = $wpdb->insert(
+				$user_scope_table,
+				array(
+					'wp_user_id'     => (int) $user_id,
+					'location_id'    => (int) $scope_location_id,
+					'is_primary'     => (int) ( (int) $scope_location_id === (int) $profile_branch_id ),
+					'is_active'      => 1,
+					'effective_from' => null,
+					'effective_to'   => null,
+					'created_by'     => null,
+				),
+				array( '%d', '%d', '%d', '%d', '%s', '%s', '%d' )
+			);
+			if ( false === $scope_inserted ) {
+				throw new RuntimeException( 'Could not create synthetic location scope: ' . $wpdb->last_error );
+			}
 		}
 	}
 
@@ -197,7 +203,7 @@ function stockland_agent_bridge_qa_status( $response ) {
 }
 
 function stockland_agent_bridge_qa_assert_no_private_keys( $value, $path = '' ) {
-	$forbidden = '/(^|_)(recent_sales|sale_id|customer|employee|staff|email|phone|payroll|supplier|personal|user_id)(_|$)/i';
+	$forbidden = '/(^|_)(recent_sales|sale_id|customer|employee|staff|email|phone|payroll|supplier|personal|user_id|variant_id|product|transfer)(_|$)|^sku$/i';
 	if ( ! is_array( $value ) ) {
 		return;
 	}
@@ -254,6 +260,13 @@ try {
 	$service_user = stockland_agent_bridge_qa_create_user( $branch_one, 1, true, $qa_user_ids, $profile_table, $user_scope_table );
 	$no_cap_user  = stockland_agent_bridge_qa_create_user( $branch_one, 1, false, $qa_user_ids, $profile_table, $user_scope_table );
 	$inactive_user = stockland_agent_bridge_qa_create_user( $branch_one, 0, true, $qa_user_ids, $profile_table, $user_scope_table );
+	$no_location_user = stockland_agent_bridge_qa_create_user( 0, 1, true, $qa_user_ids, $profile_table, $user_scope_table, 'branch_manager', array() );
+	$scope_mismatch_user = stockland_agent_bridge_qa_create_user( $branch_one, 1, true, $qa_user_ids, $profile_table, $user_scope_table, 'branch_manager', array( $branch_two ) );
+	$multi_scope_user = stockland_agent_bridge_qa_create_user( $branch_one, 1, true, $qa_user_ids, $profile_table, $user_scope_table, 'branch_manager', array( $branch_one, $branch_two ) );
+	$companywide_users = array();
+	foreach ( array( 'owner', 'management', 'auditor' ) as $companywide_role ) {
+		$companywide_users[] = stockland_agent_bridge_qa_create_user( 0, 1, true, $qa_user_ids, $profile_table, $user_scope_table, $companywide_role, array( $branch_one ) );
+	}
 
 	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[0], $branch_one, 10.00, $sales_table );
 	stockland_agent_bridge_qa_insert_sale( $qa_sale_ids[1], $branch_two, 99.00, $sales_table );
@@ -349,6 +362,8 @@ try {
 	$inventory_baseline_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
 	$inventory_baseline_response = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_baseline_headers, $inventory_path );
 	stockland_agent_bridge_qa_assert( 200 === stockland_agent_bridge_qa_status( $inventory_baseline_response ), 'A valid signed inventory-summary request did not return HTTP 200.' );
+	$inventory_baseline_replay = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_baseline_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 409 === stockland_agent_bridge_qa_status( $inventory_baseline_replay ), 'A replayed inventory-summary nonce was not rejected with HTTP 409.' );
 	$inventory_baseline_body = $inventory_baseline_response instanceof WP_REST_Response ? $inventory_baseline_response->get_data() : array();
 	stockland_agent_bridge_qa_assert( isset( $inventory_baseline_body['locations'][0] ), 'The scoped inventory baseline omitted its assigned location.' );
 	$inventory_baseline_location = $inventory_baseline_body['locations'][0];
@@ -419,8 +434,69 @@ try {
 	stockland_agent_bridge_qa_assert( abs( (float) $inventory_location['available_units'] - (float) $inventory_baseline_location['available_units'] - 7.0 ) < 0.001, 'Inventory available units did not reconcile to the synthetic ledger/reservation delta.' );
 	stockland_agent_bridge_qa_assert( (int) $inventory_location['active_catalog_sku_count'] === (int) $inventory_baseline_location['active_catalog_sku_count'] + 1, 'Inventory catalog count did not include exactly one synthetic SKU.' );
 	stockland_agent_bridge_qa_assert_no_private_keys( $inventory_body );
-	WP_CLI::log( 'PASS signed inventory summary, assigned-location isolation, ledger/reservation deltas and aggregate-only output.' );
 
+	$multi_inventory_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$multi_inventory_response = stockland_agent_bridge_qa_request( $multi_scope_user, array(), $multi_inventory_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 200 === stockland_agent_bridge_qa_status( $multi_inventory_response ), 'A valid multi-location branch-scoped service account was rejected.' );
+	$multi_inventory_body = $multi_inventory_response instanceof WP_REST_Response ? $multi_inventory_response->get_data() : array();
+	$multi_inventory_locations = isset( $multi_inventory_body['locations'] ) && is_array( $multi_inventory_body['locations'] ) ? $multi_inventory_body['locations'] : array();
+	stockland_agent_bridge_qa_assert( 2 === count( $multi_inventory_locations ), 'The multi-location service account did not receive exactly its two assigned active locations.' );
+	$multi_location_ids = array_map( static function ( $row ) { return (int) ( $row['location_id'] ?? 0 ); }, $multi_inventory_locations );
+	sort( $multi_location_ids );
+	$expected_location_ids = array( $branch_one, $branch_two );
+	sort( $expected_location_ids );
+	stockland_agent_bridge_qa_assert( $expected_location_ids === $multi_location_ids, 'The multi-location inventory response included an unassigned or omitted location.' );
+	$catalog_counts = array_unique( array_map( static function ( $row ) { return (int) ( $row['active_catalog_sku_count'] ?? -1 ); }, $multi_inventory_locations ) );
+	stockland_agent_bridge_qa_assert( 1 === count( $catalog_counts ), 'The global Product Master catalog count was not consistent across assigned locations.' );
+	$expected_catalog_count = (int) reset( $catalog_counts );
+	$catalog_count_sum = array_sum( array_map( static function ( $row ) { return (int) $row['active_catalog_sku_count']; }, $multi_inventory_locations ) );
+	stockland_agent_bridge_qa_assert( $expected_catalog_count === (int) $multi_inventory_body['totals']['active_catalog_sku_count'], 'The top-level Product Master catalog total was not counted once.' );
+	stockland_agent_bridge_qa_assert( $catalog_count_sum >= $expected_catalog_count, 'The location catalog context was not preserved.' );
+	foreach ( array( 'physical_units', 'reserved_units', 'available_units', 'inbound_units', 'over_reserved_sku_count' ) as $metric ) {
+		$location_sum = array_sum( array_map( static function ( $row ) use ( $metric ) { return (float) $row[ $metric ]; }, $multi_inventory_locations ) );
+		stockland_agent_bridge_qa_assert( abs( $location_sum - (float) $multi_inventory_body['totals'][ $metric ] ) < 0.001, 'The multi-location ' . $metric . ' total did not equal its authorized location rows.' );
+	}
+	stockland_agent_bridge_qa_assert_no_private_keys( $multi_inventory_body );
+	WP_CLI::log( 'PASS signed inventory summary, assigned-location isolation, ledger/reservation deltas, one-time global catalog total and aggregate-only output.' );
+
+
+	$inventory_missing_signature = stockland_agent_bridge_qa_request( $service_user, array(), array(), $inventory_path );
+	stockland_agent_bridge_qa_assert( 401 === stockland_agent_bridge_qa_status( $inventory_missing_signature ), 'An inventory request without a signature was not rejected.' );
+
+	$inventory_expired_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, time() - 301, null, null, $inventory_path );
+	$inventory_expired_response = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_expired_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 401 === stockland_agent_bridge_qa_status( $inventory_expired_response ), 'An expired inventory signature was not rejected.' );
+
+	$inventory_invalid_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, str_repeat( '0', 64 ), $inventory_path );
+	$inventory_invalid_response = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_invalid_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 401 === stockland_agent_bridge_qa_status( $inventory_invalid_response ), 'An invalid inventory HMAC was not rejected.' );
+
+	$inventory_no_cap_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_no_cap_response = stockland_agent_bridge_qa_request( $no_cap_user, array(), $inventory_no_cap_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $inventory_no_cap_response ), 'An inventory request without the dedicated capability was not rejected.' );
+
+	$inventory_inactive_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_inactive_response = stockland_agent_bridge_qa_request( $inactive_user, array(), $inventory_inactive_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $inventory_inactive_response ), 'An inventory request without an active ERP profile was not rejected.' );
+
+	$inventory_no_location_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_no_location_response = stockland_agent_bridge_qa_request( $no_location_user, array(), $inventory_no_location_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $inventory_no_location_response ), 'An inventory service identity without an active assigned location was not rejected.' );
+
+	$inventory_scope_mismatch_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_scope_mismatch_response = stockland_agent_bridge_qa_request( $scope_mismatch_user, array(), $inventory_scope_mismatch_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $inventory_scope_mismatch_response ), 'An inventory service identity whose primary location was outside its assigned scope was not rejected.' );
+
+	foreach ( $companywide_users as $companywide_user ) {
+		$companywide_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+		$companywide_response = stockland_agent_bridge_qa_request( $companywide_user, array(), $companywide_headers, $inventory_path );
+		stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $companywide_response ), 'A company-wide Owner/Management/Auditor profile was allowed to use the branch-scoped agent bridge.' );
+	}
+
+	$inventory_out_of_scope_query = array( 'location_id' => (string) $branch_two );
+	$inventory_out_of_scope_headers = stockland_agent_bridge_qa_headers( $inventory_out_of_scope_query, $secret, null, null, null, null, $inventory_path );
+	$inventory_out_of_scope_response = stockland_agent_bridge_qa_request( $service_user, $inventory_out_of_scope_query, $inventory_out_of_scope_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 400 === stockland_agent_bridge_qa_status( $inventory_out_of_scope_response ), 'An inventory route query filter was not rejected.' );
 
 	$replay_response = stockland_agent_bridge_qa_request(
 		$service_user,
