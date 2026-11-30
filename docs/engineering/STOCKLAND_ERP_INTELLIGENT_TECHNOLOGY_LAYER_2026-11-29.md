@@ -628,3 +628,15 @@ Close the implementation and verification gap for the second narrowly scoped ERP
 - No external account resources, credentials, model providers, production data, installer artifact, release, merge or deployment are part of this target.
 
 **Opening evidence:** Intelligent Layer push run [#46361740791](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46361740791) failed on `eca72d8f753f0cddd73ce0f528228086646308db`. Full WordPress bridge contract job log identified two test/contract defects: the referenced inventory contract file was missing, and the document-intake test still expected the former single-operation Worker condition. PHP lint, JavaScript syntax, Worker tests, Wrangler type generation, local D1 migration and dry-run bundle passed in that run. This target remains **IN PROGRESS / NOT ACCEPTED** until corrected exact-head CI evidence is recorded.
+
+
+### Implementation review — inventory aggregate semantics and Agent Room capability parity
+
+**Review source:** PR #164 opening head `260773106b05c9380f360c7285e7ce1326e516da`.
+
+- The first inventory integration failure at [run #46361740791](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46361740791) was read in full. It was a missing contract file plus a stale document-intake assertion; the current branch contains the contract and the two-operation assertion.
+- A subsequent source review found that the Worker validator summed the global Product Master catalog count across every location, while the PHP endpoint intentionally counts that global catalog once in top-level totals. The validator is corrected to require the same catalog count on each location, compare the top-level value once, and sum only location metrics.
+- The regression suite now covers multi-location consistency, a correctly single-counted global catalog, double-count rejection, inconsistent per-location catalog counts, empty scope, forbidden row-level fields, mismatched totals and the 50-location bound.
+- The Agent Configuration Room catalogue and validator expose two assignable read-only capabilities now implemented by explicit scoped contracts: retail aggregate insights and branch-scoped inventory summary. UI help text is aligned; all other capabilities remain planned/disabled. Audience selection still grants no ERP access and does not replace the dedicated service-account authorization.
+- Exact-head Worker, Python, PHP, disposable WordPress/database/browser, PHP 8.3/8.4 security and fail-closed workflows are **PENDING** for the corrected commit. The preceding run #46326888115 tested the earlier Agent Room implementation commit only; it is not evidence for the inventory contract.
+- No production ERP data, Owner credentials, Cloudflare resource, installer, live site, or business transaction was accessed or changed.
