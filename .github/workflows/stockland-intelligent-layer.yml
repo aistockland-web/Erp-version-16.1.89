@@ -7,6 +7,7 @@ on:
     paths:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/agent_bridge_integration.php
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
       - src/stockland-erp-app/includes/rest/class-rest-app.php
@@ -19,6 +20,7 @@ on:
     paths:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/agent_bridge_integration.php
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
       - src/stockland-erp-app/includes/rest/class-rest-app.php
