@@ -1,5 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
-import { buildInsightsUrl, canonicalBridgeRequest, canonicalQueryString, isSafeInsightsPayload, sha256Hex, signCanonicalRequest } from "./security.js";
+import { buildInsightsUrl, buildInventoryInsightsUrl, canonicalBridgeRequest, canonicalQueryString, isSafeInsightsPayload, isSafeInventoryPayload, sha256Hex, signCanonicalRequest } from "./security.js";
 
 /**
  * Executes only operations with an explicit, read-only bridge contract.
@@ -18,7 +18,8 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
       return { state: "WAITING_FOR_ERP_BRIDGE" };
     });
 
-    if (operation !== "ERP_REPORT_READ") {
+    const isInventoryRead = operation === "ERP_INVENTORY_SUMMARY_READ";
+    if (operation !== "ERP_REPORT_READ" && !isInventoryRead) {
       return {
         erp_job_id: erpJobId,
         operation,
@@ -40,20 +41,22 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
     let insights;
     try {
       insights = await step.do(
-        "fetch-scoped-read-only-erp-insights",
+        isInventoryRead ? "fetch-scoped-read-only-inventory-summary" : "fetch-scoped-read-only-retail-insights",
         {
           retries: { limit: 2, delay: "10 seconds", backoff: "exponential" },
           timeout: "30 seconds",
         },
         async () => {
-          const endpoint = buildInsightsUrl(this.env.ERP_BASE_URL);
+          const endpoint = isInventoryRead
+            ? buildInventoryInsightsUrl(this.env.ERP_BASE_URL)
+            : buildInsightsUrl(this.env.ERP_BASE_URL);
           if (!this.env.ERP_BRIDGE_HMAC_SECRET || this.env.ERP_BRIDGE_HMAC_SECRET.length < 32) {
             return { terminal: "BRIDGE_NOT_CONFIGURED" };
           }
           const requestUrl = new URL(endpoint);
           const timestamp = String(Math.floor(Date.now() / 1000));
           const nonce = crypto.randomUUID().replace(/-/g, "");
-          const idempotencyKey = "report-" + workflowId.replace(/-/g, "");
+          const idempotencyKey = (isInventoryRead ? "inventory-" : "report-") + workflowId.replace(/-/g, "");
           const bodyHash = await sha256Hex("");
           const canonical = canonicalBridgeRequest({
             method: "GET",
@@ -103,7 +106,10 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
             return { terminal: "BRIDGE_INVALID_RESPONSE" };
           }
 
-          if (!isSafeInsightsPayload(payload)) {
+          const safePayload = isInventoryRead
+            ? isSafeInventoryPayload(payload)
+            : isSafeInsightsPayload(payload);
+          if (!safePayload) {
             return { terminal: "BRIDGE_INVALID_RESPONSE" };
           }
 
@@ -129,7 +135,7 @@ export class StocklandAgentWorkflow extends WorkflowEntrypoint {
       erp_job_id: erpJobId,
       operation,
       status: "COMPLETED",
-      insights: insights.payload,
+      ...(isInventoryRead ? { inventory: insights.payload } : { insights: insights.payload }),
     };
   }
 }
