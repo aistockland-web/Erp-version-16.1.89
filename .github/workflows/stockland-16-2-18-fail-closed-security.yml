@@ -9,6 +9,10 @@ on:
       - "src/stockland-erp-app/**"
       - "scripts/release/security/**"
       - "ci/qa/agent_bridge_integration.php"
+      - "ci/qa/test_intelligent_agent_bridge_contract.py"
+      - "ci/qa/test_document_intake_contract.py"
+      - "ci/qa/test_agent_platform_room_contract.py"
+      - ".github/workflows/stockland-agent-bridge-disposable-e2e.yml"
       - ".github/workflows/stockland-16-2-18-fail-closed-security.yml"
   pull_request:
     branches:

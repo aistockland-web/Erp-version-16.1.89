@@ -102,6 +102,9 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("CREATE INDEX IF NOT EXISTS idx_workflow_requests_updated_at", self.inventory_migration)
 
     def test_no_agent_mutation_route_is_added(self):
+        routes = re.findall(r"register_rest_route\(\s*'stockland/v16'\s*,\s*'(/agent/[^']+)'", self.source)
+        self.assertEqual(routes, ["/agent/insights", "/agent/inventory-insights"])
+
     def test_agent_bridge_rejects_company_wide_profiles_and_requires_active_assigned_primary_location(self):
         start = self.source.index("public function can_use_agent_bridge( $request )")
         end = self.source.index("public function agent_insights(", start)
@@ -121,8 +124,6 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("agent_bridge_query_not_allowed", method)
         self.assertIn("allowed_query_keys", method)
 
-        routes = re.findall(r"register_rest_route\(\s*'stockland/v16'\s*,\s*'(/agent/[^']+)'", self.source)
-        self.assertEqual(routes, ["/agent/insights", "/agent/inventory-insights"])
 
 
     def test_agent_capability_is_not_granted_to_any_existing_role(self):

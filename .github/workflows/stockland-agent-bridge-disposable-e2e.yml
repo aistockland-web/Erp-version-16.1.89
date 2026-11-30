@@ -9,6 +9,11 @@ on:
       - ci/qa/agent_bridge_integration.php
       - scripts/release/complete_baseline.php
       - scripts/release/verify_master_installer.php
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - .github/workflows/stockland-16-2-18-fail-closed-security.yml
+      - .github/workflows/master-installer-security-gates.yml
       - .github/workflows/stockland-agent-bridge-disposable-e2e.yml
   pull_request:
     branches:
@@ -18,6 +23,11 @@ on:
       - ci/qa/agent_bridge_integration.php
       - scripts/release/complete_baseline.php
       - scripts/release/verify_master_installer.php
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - .github/workflows/stockland-16-2-18-fail-closed-security.yml
+      - .github/workflows/master-installer-security-gates.yml
       - .github/workflows/stockland-agent-bridge-disposable-e2e.yml
 
 permissions:
@@ -77,6 +87,22 @@ jobs:
           extensions: mysqli, mbstring, xml, zip, curl, gd
           ini-values: upload_max_filesize=16M, post_max_size=20M, memory_limit=512M, max_execution_time=60
           tools: none
+
+      - name: Set up Python contract runner
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run static agent and intake contracts
+        run: |
+          set -euo pipefail
+          python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py ci/qa/test_agent_platform_room_contract.py
+
+      - name: Lint bridge integration and ERP REST source
+        run: |
+          set -euo pipefail
+          php -l ci/qa/agent_bridge_integration.php
+          php -l src/stockland-erp-app/includes/rest/class-rest-app.php
 
       - name: Assert exact PHP and database runtime
         env:
