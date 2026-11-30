@@ -18,6 +18,7 @@ on:
       - 'scripts/release/tests/**'
       - 'docs/engineering/**'
       - '.github/workflows/master-installer-security-gates.yml'
+      - '.github/workflows/master-installer-wordpress-verify.yml'
   workflow_dispatch:
 
 permissions:

@@ -371,11 +371,14 @@ jobs:
 
 
   publish-reviewed-one-pack-artifact:
-    name: Publish downloadable one-pack installer artifact
+    name: Publish canonical one-pack installer and GitHub Release
     needs: [verify, folder-agent-contract]
     if: success() && github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: write
     steps:
       - name: Check out the exact source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -446,3 +449,171 @@ jobs:
             docs/engineering/STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md
           if-no-files-found: error
           retention-days: 30
+
+      - name: Require exact-HEAD security and supply-chain gates before GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SECURITY_BRANCH: delivery/stockland-full-erp-completion-2026-11-11
+        run: |
+          set -euo pipefail
+
+          expected_sha="$GITHUB_SHA"
+          branch_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
+          if [[ "$branch_head" != "$expected_sha" ]]; then
+            echo "Canonical branch moved: expected $expected_sha, found $branch_head" >&2
+            exit 1
+          fi
+
+          fetch_gate_run() {
+            local workflow_file="$1"
+            local runs
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow_file}/runs?head_sha=${expected_sha}&per_page=100")"
+            jq -c --arg sha "$expected_sha" --arg branch "$SECURITY_BRANCH" '
+              [.workflow_runs[]
+                | select(.head_sha == $sha
+                  and .head_branch == $branch
+                  and (.event == "push" or .event == "workflow_dispatch"))]
+              | sort_by(.created_at)
+              | last // empty
+            ' <<< "$runs"
+          }
+
+          security_run=""
+          supply_chain_run=""
+          security_dispatched="false"
+          deadline=$((SECONDS + 3300))
+          while (( SECONDS < deadline )); do
+            security_run="$(fetch_gate_run master-installer-security-gates.yml)"
+            supply_chain_run="$(fetch_gate_run supply-chain-gates.yml)"
+
+            if [[ -z "$security_run" || "$security_run" == "null" ]]; then
+              if [[ "$security_dispatched" == "false" ]]; then
+                echo "Waiting briefly for push-triggered exact-HEAD security workflow registration."
+                # Triggered by this commit's workflow-path change; allow GitHub to register it.
+                sleep 20
+                security_run="$(fetch_gate_run master-installer-security-gates.yml)"
+                if [[ -z "$security_run" || "$security_run" == "null" ]]; then
+                  echo "Dispatching security/runtime workflow at the unchanged canonical branch head."
+                  current_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
+                  test "$current_head" = "$expected_sha"
+                  gh workflow run master-installer-security-gates.yml --ref "$SECURITY_BRANCH"
+                  security_dispatched="true"
+                fi
+              fi
+            fi
+
+            security_ok="false"
+            supply_chain_ok="false"
+
+            if [[ -n "$security_run" && "$security_run" != "null" ]]; then
+              security_status="$(jq -r '.status' <<< "$security_run")"
+              security_conclusion="$(jq -r '.conclusion // ""' <<< "$security_run")"
+              security_run_id="$(jq -r '.id' <<< "$security_run")"
+              echo "Exact-HEAD security/runtime run $security_run_id: status=$security_status conclusion=$security_conclusion"
+              if [[ "$security_status" == "completed" ]]; then
+                if [[ "$security_conclusion" != "success" ]]; then
+                  echo "Exact-HEAD security/runtime gate failed; refusing release." >&2
+                  exit 1
+                fi
+                security_ok="true"
+              fi
+            else
+              echo "Exact-HEAD security/runtime run is not registered yet."
+            fi
+
+            if [[ -n "$supply_chain_run" && "$supply_chain_run" != "null" ]]; then
+              supply_status="$(jq -r '.status' <<< "$supply_chain_run")"
+              supply_conclusion="$(jq -r '.conclusion // ""' <<< "$supply_chain_run")"
+              supply_run_id="$(jq -r '.id' <<< "$supply_chain_run")"
+              echo "Exact-HEAD supply-chain run $supply_run_id: status=$supply_status conclusion=$supply_conclusion"
+              if [[ "$supply_status" == "completed" ]]; then
+                if [[ "$supply_conclusion" != "success" ]]; then
+                  echo "Exact-HEAD supply-chain gate failed; refusing release." >&2
+                  exit 1
+                fi
+                supply_chain_ok="true"
+              fi
+            else
+              echo "Exact-HEAD supply-chain run is not registered yet."
+            fi
+
+            if [[ "$security_ok" == "true" && "$supply_chain_ok" == "true" ]]; then
+              break
+            fi
+            sleep 30
+          done
+
+          if [[ "$security_ok" != "true" || "$supply_chain_ok" != "true" ]]; then
+            echo "Timed out waiting for exact-HEAD security and supply-chain PASS; no GitHub Release created." >&2
+            exit 1
+          fi
+
+          branch_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
+          if [[ "$branch_head" != "$expected_sha" ]]; then
+            echo "Canonical branch moved during verification; refusing release." >&2
+            exit 1
+          fi
+
+          security_run_id="$(jq -r '.id' <<< "$security_run")"
+          security_run_url="$(jq -r '.html_url' <<< "$security_run")"
+          supply_run_id="$(jq -r '.id' <<< "$supply_chain_run")"
+          supply_run_url="$(jq -r '.html_url' <<< "$supply_chain_run")"
+          installer_sha="$(sha256sum STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip | awk '{print $1}')"
+          tag="stockland-erp-16.2.18-build-${expected_sha:0:12}"
+          title="Stockland ERP 16.2.18 — canonical installer build ${expected_sha:0:12}"
+
+          cat > "$RUNNER_TEMP/stockland-release-notes.md" <<NOTES
+          # Stockland ERP 16.2.18 — canonical one-pack installer
+
+          This GitHub Release publishes the one-pack WordPress installer built from the exact canonical delivery commit below. The application version remains 16.2.18; the tag identifies this specific verified package build.
+
+          - Repository: ${GITHUB_REPOSITORY}
+          - Canonical branch: ${SECURITY_BRANCH}
+          - Exact source commit: ${expected_sha}
+          - Installer SHA-256: ${installer_sha}
+          - Installer verification, database matrix, browser/business E2E and backup/restore: [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
+          - Exact-HEAD security/runtime gates: [workflow run](${security_run_url})
+          - Exact-HEAD repository secret scan and SBOM gate: [workflow run](${supply_run_url})
+
+          The attached checksum and release receipt identify the published ZIP. This release publication does not perform a production installation, migration, activation or deployment.
+          NOTES
+
+          if gh release view "$tag" --json tagName,targetCommitish,url,isDraft,isPrerelease,assets > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
+            existing_target="$(jq -r '.targetCommitish' "$RUNNER_TEMP/existing-release.json")"
+            if [[ "$existing_target" != "$expected_sha" ]]; then
+              echo "Existing release tag $tag points to $existing_target, not $expected_sha." >&2
+              exit 1
+            fi
+            for asset in \
+              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
+              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
+              STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
+              STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md; do
+              jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/existing-release.json" >/dev/null
+            done
+            echo "Existing exact-source GitHub Release verified; leaving its assets unchanged."
+          else
+            gh release create "$tag" \
+              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
+              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
+              STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
+              docs/engineering/STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md \
+              --target "$expected_sha" \
+              --title "$title" \
+              --notes-file "$RUNNER_TEMP/stockland-release-notes.md"
+          fi
+
+          gh release view "$tag" --json tagName,targetCommitish,url,isDraft,isPrerelease,assets > "$RUNNER_TEMP/stockland-release-verified.json"
+          test "$(jq -r '.tagName' "$RUNNER_TEMP/stockland-release-verified.json")" = "$tag"
+          test "$(jq -r '.targetCommitish' "$RUNNER_TEMP/stockland-release-verified.json")" = "$expected_sha"
+          test "$(jq -r '.isDraft' "$RUNNER_TEMP/stockland-release-verified.json")" = "false"
+          test "$(jq -r '.isPrerelease' "$RUNNER_TEMP/stockland-release-verified.json")" = "false"
+          for asset in \
+            STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
+            STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
+            STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
+            STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md; do
+            jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/stockland-release-verified.json" >/dev/null
+          done
+          echo "FORMAL GITHUB RELEASE VERIFIED: $(jq -r '.url' "$RUNNER_TEMP/stockland-release-verified.json")"
