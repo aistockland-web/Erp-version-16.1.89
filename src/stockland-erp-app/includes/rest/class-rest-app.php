@@ -3543,14 +3543,15 @@ class Stockland_REST_App extends Stockland_REST_Base {
 
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+		$route_path  = untrailingslashit( $path );
 		$query       = $request->get_query_params();
 		if ( ! is_array( $query ) ) {
 			return new WP_Error( 'agent_bridge_query_invalid', 'The agent bridge query is invalid.', array( 'status' => 400 ) );
 		}
 		$allowed_query_keys = array();
-		if ( preg_match( '#/agent/insights$#', $path ) ) {
+		if ( preg_match( '#/agent/insights$#', $route_path ) ) {
 			$allowed_query_keys = array( 'location_id', 'period' );
-		} elseif ( ! preg_match( '#/agent/inventory-insights$#', $path ) ) {
+		} elseif ( ! preg_match( '#/agent/inventory-insights$#', $route_path ) ) {
 			return new WP_Error( 'agent_bridge_route_not_allowed', 'The requested agent bridge route is not allowed.', array( 'status' => 404 ) );
 		}
 		foreach ( array_keys( $query ) as $query_key ) {

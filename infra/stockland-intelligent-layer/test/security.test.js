@@ -265,7 +265,7 @@ test("Worker-to-WordPress HMAC canonical request includes path, query, nonce and
   assert.equal(
     canonicalBridgeRequest({
       method: "get",
-      pathname: "/wp-json/stockland/v16/agent/insights",
+      pathname: "/wp-json/stockland/v16/agent/insights/",
       query: "period=7d",
       timestamp: "1795910400",
       nonce: "0123456789abcdef0123456789abcdef",
@@ -383,11 +383,20 @@ test("ERP inventory bridge rejects SKU, personal fields, invalid totals and over
   assert.equal(isSafeInventoryPayload(oversized), false);
 });
 
+test("ERP bridge URLs use WordPress canonical trailing-slash paths", () => {
+  const retail = new URL(buildInsightsUrl("https://erp.example"));
+  assert.equal(retail.pathname, "/wp-json/stockland/v16/agent/insights/");
+  assert.equal(retail.search, "?period=7d");
+
+  const inventory = new URL(buildInventoryInsightsUrl("https://erp.example"));
+  assert.equal(inventory.pathname, "/wp-json/stockland/v16/agent/inventory-insights/");
+});
+
 test("PHP and Worker use the same signed inventory bridge HMAC test vector", async () => {
   const secret = "stockland-cross-language-bridge-secret-32chars";
   const canonical = [
     "GET",
-    "/wp-json/stockland/v16/agent/inventory-insights",
+    "/wp-json/stockland/v16/agent/inventory-insights/",
     "",
     "1795910400",
     "0123456789abcdef0123456789abcdef",
@@ -396,7 +405,7 @@ test("PHP and Worker use the same signed inventory bridge HMAC test vector", asy
   ].join("\n");
   assert.equal(
     await signCanonicalRequest(secret, canonical),
-    "202b11d0ea8dabff0253a81940a73258152e1db3595a8f48746bf4243ccf3cdd",
+    "89a86057eec6b53012035bc62afa8a0f2a80f58f32c51227d3c526a74ee014c2",
   );
 });
 
@@ -428,7 +437,7 @@ test("PHP and Worker use the same signed bridge HMAC test vector", async () => {
   ].join("\n");
   assert.equal(
     await signCanonicalRequest(secret, canonical),
-    "786baf551eca25de58634f215618cef2d730565d1d7cd663dd176ed47bce1633",
+    "ee89aee018f7e32cfa6fbd74edc73ca42b4e850104a9a24608183a4a1764be2f",
   );
 });
 

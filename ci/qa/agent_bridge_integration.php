@@ -285,7 +285,7 @@ try {
 		"\n",
 		array(
 			'GET',
-			'/wp-json/stockland/v16/agent/insights',
+			'/wp-json/stockland/v16/agent/insights/',
 			'location_id=42&period=7d',
 			'1795910400',
 			'0123456789abcdef0123456789abcdef',
@@ -294,7 +294,7 @@ try {
 		)
 	);
 	stockland_agent_bridge_qa_assert(
-		'786baf551eca25de58634f215618cef2d730565d1d7cd663dd176ed47bce1633' === hash_hmac( 'sha256', $vector_canonical, $vector_secret ),
+		'ee89aee018f7e32cfa6fbd74edc73ca42b4e850104a9a24608183a4a1764be2f' === hash_hmac( 'sha256', $vector_canonical, $vector_secret ),
 		'PHP canonical HMAC vector differs from the Worker canonical HMAC vector.'
 	);
 
@@ -302,7 +302,7 @@ try {
 		"\n",
 		array(
 			'GET',
-			'/wp-json/stockland/v16/agent/inventory-insights',
+			'/wp-json/stockland/v16/agent/inventory-insights/',
 			'',
 			'1795910400',
 			'0123456789abcdef0123456789abcdef',
@@ -311,7 +311,7 @@ try {
 		)
 	);
 	stockland_agent_bridge_qa_assert(
-		'202b11d0ea8dabff0253a81940a73258152e1db3595a8f48746bf4243ccf3cdd' === hash_hmac( 'sha256', $inventory_vector_canonical, $vector_secret ),
+		'89a86057eec6b53012035bc62afa8a0f2a80f58f32c51227d3c526a74ee014c2' === hash_hmac( 'sha256', $inventory_vector_canonical, $vector_secret ),
 		'PHP inventory canonical HMAC vector differs from the Worker canonical HMAC vector.'
 	);
 
@@ -588,11 +588,12 @@ try {
 		$service_user_data               = get_userdata( $service_user );
 		stockland_agent_bridge_qa_assert( $service_user_data instanceof WP_User, 'The disposable bridge service account could not be loaded.' );
 
-		$http_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+		$http_inventory_path = $inventory_path . '/';
+		$http_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $http_inventory_path );
 		$http_headers['Authorization'] = 'Basic ' . base64_encode( $service_user_data->user_login . ':' . $application_password_result[0] );
 		$http_headers['Accept']        = 'application/json';
 		$http_response = wp_remote_get(
-			untrailingslashit( $qa_http_base_url ) . $inventory_path,
+			untrailingslashit( $qa_http_base_url ) . $http_inventory_path,
 			array(
 				'timeout'     => 20,
 				'redirection' => 0,

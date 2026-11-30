@@ -237,7 +237,7 @@ export function buildInsightsUrl(baseUrl) {
 
   const rootPath = base.pathname.replace(/\/+$/, "");
   const endpoint = new URL(
-    rootPath + "/wp-json/stockland/v16/agent/insights",
+    rootPath + "/wp-json/stockland/v16/agent/insights/",
     base.origin,
   );
   endpoint.searchParams.set("period", "7d");
@@ -259,7 +259,7 @@ export function buildInventoryInsightsUrl(baseUrl) {
 
   const rootPath = base.pathname.replace(/\/+$/, "");
   const endpoint = new URL(
-    rootPath + "/wp-json/stockland/v16/agent/inventory-insights",
+    rootPath + "/wp-json/stockland/v16/agent/inventory-insights/",
     base.origin,
   );
   return endpoint.toString();

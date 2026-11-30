@@ -123,6 +123,9 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("agent/inventory-insights", method)
         self.assertIn("agent_bridge_query_not_allowed", method)
         self.assertIn("allowed_query_keys", method)
+        self.assertIn("$route_path = untrailingslashit( $path );", method)
+        self.assertIn("preg_match( '#/agent/insights$#', $route_path )", method)
+        self.assertIn("preg_match( '#/agent/inventory-insights$#', $route_path )", method)
 
 
 

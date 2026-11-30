@@ -3,7 +3,7 @@
   "product_version": "16.2.18",
   "operation": "ERP_INVENTORY_SUMMARY_READ",
   "method": "GET",
-  "route": "/wp-json/stockland/v16/agent/inventory-insights",
+  "route": "/wp-json/stockland/v16/agent/inventory-insights/",
   "side_effects": "NONE",
   "approval_or_posting": false,
   "runtime": "SOURCE_ONLY_NOT_DEPLOYED",
