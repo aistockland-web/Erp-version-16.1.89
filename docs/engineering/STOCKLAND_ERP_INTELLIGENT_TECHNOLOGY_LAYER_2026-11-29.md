@@ -598,3 +598,33 @@ The first run on implementation head `66a4471eb552ba4d7074c2e04fd85ceee867f1ae` 
 The initial run on the preceding code commit failed at the Node syntax step because a new UI help sentence contained an unescaped apostrophe. The sentence was corrected, the failed retry-loop behavior was guarded, and the corrected exact-head run above passed both jobs. No ERP business rule or production installer was changed in that correction.
 
 **Verified scope:** PHP syntax, JavaScript syntax, source-contract assertions, Worker tests, local D1 migration and dry-run bundling. This is not authenticated live-host acceptance, a deployed Agent Platform, an end-to-end model call, or production authorization.
+
+
+## Execution target — branch-scoped inventory summary read contract (30 November 2026)
+
+**Opening source:** PR #164 head `eca72d8f753f0cddd73ce0f528228086646308db`; canonical base `b61cd19614a64194cc46e89a60d968f6b6695e7e`.
+
+### Objective
+
+Close the implementation and verification gap for the second narrowly scoped ERP read-only intelligence operation, `ERP_INVENTORY_SUMMARY_READ`. Its PHP route and Worker handler are already present on the opening branch head, but they are not accepted until the contract, regression suite and exact-head CI pass.
+
+### Required behavior
+
+- Only authenticated `GET /wp-json/stockland/v16/agent/inventory-insights` is exposed; no query filters, generic SQL, CRUD, file intake or write route.
+- The bridge service identity must have an active, explicitly assigned branch-scoped Stockland ERP profile and at least one active location. Owner, Management and Auditor company-wide profiles are not eligible for this service identity, even if the custom bridge capability is manually assigned.
+- The existing `stockland_use_agent_bridge` capability remains per-user only and is never added to existing roles.
+- The fixed aggregate query reads the ERP stock ledger, active reservations and in-transit transfer quantities. It returns at most 50 assigned locations and no SKU, variant, product, transfer, employee, customer, supplier, payroll or other person-level rows.
+- Active Product Master SKU count is a global catalog count repeated as context per authorized location; the top-level total counts it once, not once per location. Physical, reserved, available, inbound and over-reserved location metrics are summed across the authorized locations.
+- Worker response validation requires exact keys, unique location IDs, consistent catalog counts, finite quantities and matching aggregate totals. Response bytes remain bounded. The operation remains read-only and source-only.
+- The existing retail-insights route keeps its separate period/location query contract. Daily POS, Product Master and Receiving remain separate and unchanged.
+
+### Regression and acceptance
+
+- Add the missing machine-readable inventory-summary contract referenced by the existing Python suite.
+- Correct the document-intake static assertion so the inert intake operation remains blocked while the two explicitly implemented read-only operations remain allowed.
+- Extend disposable WordPress integration with synthetic-only negative authorization cases, inventory HMAC/replay checks, assigned-location isolation, aggregate reconciliation and forbidden-field assertions.
+- Test the global catalog-count total across multiple locations in Worker unit tests.
+- Run Worker/Python contracts, PHP lint, WordPress/database/browser acceptance, PHP 8.3/8.4 runtime/security and fail-closed gates on the exact branch head. Read all failures and repair root causes.
+- No external account resources, credentials, model providers, production data, installer artifact, release, merge or deployment are part of this target.
+
+**Opening evidence:** Intelligent Layer push run [#46361740791](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46361740791) failed on `eca72d8f753f0cddd73ce0f528228086646308db`. Full WordPress bridge contract job log identified two test/contract defects: the referenced inventory contract file was missing, and the document-intake test still expected the former single-operation Worker condition. PHP lint, JavaScript syntax, Worker tests, Wrangler type generation, local D1 migration and dry-run bundle passed in that run. This target remains **IN PROGRESS / NOT ACCEPTED** until corrected exact-head CI evidence is recorded.
