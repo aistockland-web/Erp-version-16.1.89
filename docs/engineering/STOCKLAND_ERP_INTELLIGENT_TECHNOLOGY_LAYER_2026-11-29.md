@@ -578,3 +578,23 @@ Record the implementation commit and exact Actions outcomes after the branch upd
 ### First exact-head CI correction
 
 The first run on implementation head `66a4471eb552ba4d7074c2e04fd85ceee867f1ae` passed PHP 8.3 syntax and Worker checks but failed the newly added Node syntax step because a single-quoted UI string contained an unescaped apostrophe. The failure was confined to new PWA presentation text; no ERP business route or installer file was changed. The registry loader was also hardened so an unavailable registry shows a retry state instead of continuously retrying. Both corrections are included in the next exact-head commit; the full job must pass before this increment is treated as verified.
+
+
+### Exact-head verification — Agent Configuration Room implementation
+
+**Implementation commit:** `5dbba16833355154424139cef361644f3d190381`  
+**Workflow:** [Stockland Intelligent Layer run #46326888115](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46326888115) — **SUCCESS**.
+
+| Check | Exact result |
+|---|---|
+| PHP 8.3 syntax — `class-rest-app.php` | PASS — no syntax errors |
+| Node 22 syntax — ERP PWA `app.js` | PASS |
+| Python bridge, document-intake and Agent Room contracts | PASS — 27 tests |
+| Worker HMAC/request contracts | PASS |
+| Wrangler binding/type generation | PASS |
+| D1 migrations | PASS — applied to the local CI simulator only |
+| Worker bundle | PASS — dry-run only; no deployment |
+
+The initial run on the preceding code commit failed at the Node syntax step because a new UI help sentence contained an unescaped apostrophe. The sentence was corrected, the failed retry-loop behavior was guarded, and the corrected exact-head run above passed both jobs. No ERP business rule or production installer was changed in that correction.
+
+**Verified scope:** PHP syntax, JavaScript syntax, source-contract assertions, Worker tests, local D1 migration and dry-run bundling. This is not authenticated live-host acceptance, a deployed Agent Platform, an end-to-end model call, or production authorization.
