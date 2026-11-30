@@ -24,7 +24,11 @@ $profile_table  = Stockland_DB::table( 'users' );
 $location_table = Stockland_DB::table( 'locations' );
 $sales_table    = Stockland_DB::table( 'sales' );
 $user_scope_table = Stockland_DB::table( 'user_locations' );
-$required_tables = array( $profile_table, $location_table, $sales_table, $user_scope_table );
+$product_table = Stockland_DB::table( 'products' );
+$transaction_table = Stockland_DB::table( 'transactions' );
+$stock_reservation_table = Stockland_DB::table( 'reservations' );
+$transfer_table = Stockland_DB::table( 'transfers' );
+$required_tables = array( $profile_table, $location_table, $sales_table, $user_scope_table, $product_table, $transaction_table, $stock_reservation_table, $transfer_table );
 foreach ( $required_tables as $required_table ) {
 	if ( ! Stockland_DB::table_exists( $required_table ) ) {
 		throw new RuntimeException( 'Required Stockland QA table is missing: ' . $required_table );
@@ -138,7 +142,7 @@ function stockland_agent_bridge_qa_insert_sale( $sale_id, $branch_id, $amount, $
 	}
 }
 
-function stockland_agent_bridge_qa_headers( array $query, $secret, $nonce = null, $timestamp = null, $idempotency = null, $signature_override = null ) {
+function stockland_agent_bridge_qa_headers( array $query, $secret, $nonce = null, $timestamp = null, $idempotency = null, $signature_override = null, $request_path = '/wp-json/stockland/v16/agent/insights' ) {
 	$nonce       = $nonce ? $nonce : bin2hex( random_bytes( 16 ) );
 	$timestamp   = null === $timestamp ? (string) time() : (string) $timestamp;
 	$idempotency = $idempotency ? $idempotency : 'qa-agent-' . bin2hex( random_bytes( 8 ) );
@@ -149,7 +153,7 @@ function stockland_agent_bridge_qa_headers( array $query, $secret, $nonce = null
 		"\n",
 		array(
 			'GET',
-			'/wp-json/stockland/v16/agent/insights',
+			$request_path,
 			$query_string,
 			$timestamp,
 			$nonce,
@@ -167,15 +171,16 @@ function stockland_agent_bridge_qa_headers( array $query, $secret, $nonce = null
 	);
 }
 
-function stockland_agent_bridge_qa_request( $user_id, array $query, array $headers ) {
-	$request = new WP_REST_Request( 'GET', '/stockland/v16/agent/insights' );
+function stockland_agent_bridge_qa_request( $user_id, array $query, array $headers, $request_path = '/wp-json/stockland/v16/agent/insights' ) {
+	$route = preg_replace( '#^/wp-json#', '', (string) $request_path );
+	$request = new WP_REST_Request( 'GET', $route );
 	$request->set_query_params( $query );
 	foreach ( $headers as $name => $value ) {
 		$request->set_header( $name, $value );
 	}
 	ksort( $query, SORT_STRING );
 	$query_string = http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
-	$_SERVER['REQUEST_URI'] = '/wp-json/stockland/v16/agent/insights' . ( '' !== $query_string ? '?' . $query_string : '' );
+	$_SERVER['REQUEST_URI'] = $request_path . ( '' !== $query_string ? '?' . $query_string : '' );
 	wp_set_current_user( (int) $user_id );
 	return rest_do_request( $request );
 }
@@ -208,6 +213,9 @@ function stockland_agent_bridge_qa_assert_no_private_keys( $value, $path = '' ) 
 
 $qa_user_ids = array();
 $qa_sale_ids = array( 'QAAGENT0001', 'QAAGENT0002' );
+$qa_inventory_sku = '';
+$qa_inventory_reference_ids = array();
+$qa_inventory_requisition_id = '';
 $nonce_prefix = 'stockland_agent_nonce_';
 $test_option_prefix = $nonce_prefix . 'qa_expired_';
 $secret = 'stockland-disposable-bridge-secret-32-characters';
@@ -252,10 +260,11 @@ try {
 
 	$routes = rest_get_server()->get_routes();
 	stockland_agent_bridge_qa_assert( isset( $routes['/stockland/v16/agent/insights'] ), 'The signed read-only agent insights route was not registered.' );
+	stockland_agent_bridge_qa_assert( isset( $routes['/stockland/v16/agent/inventory-insights'] ), 'The signed read-only inventory insights route was not registered.' );
 	stockland_agent_bridge_qa_assert( user_can( $service_user, 'stockland_use_agent_bridge' ), 'The dedicated service user did not receive its individual bridge capability.' );
 	stockland_agent_bridge_qa_assert( ! user_can( $no_cap_user, 'stockland_use_agent_bridge' ), 'The ordinary QA user unexpectedly inherited the bridge capability.' );
 
-	// Known vector is shared with the Worker test to prove PHP/JavaScript canonical HMAC parity.
+	// Known vectors are shared with Worker tests to prove PHP/JavaScript canonical HMAC parity.
 	$vector_secret = 'stockland-cross-language-bridge-secret-32chars';
 	$vector_canonical = implode(
 		"\n",
@@ -272,6 +281,23 @@ try {
 	stockland_agent_bridge_qa_assert(
 		'786baf551eca25de58634f215618cef2d730565d1d7cd663dd176ed47bce1633' === hash_hmac( 'sha256', $vector_canonical, $vector_secret ),
 		'PHP canonical HMAC vector differs from the Worker canonical HMAC vector.'
+	);
+
+	$inventory_vector_canonical = implode(
+		"\n",
+		array(
+			'GET',
+			'/wp-json/stockland/v16/agent/inventory-insights',
+			'',
+			'1795910400',
+			'0123456789abcdef0123456789abcdef',
+			'inventory-0123456789abcdef',
+			hash( 'sha256', '' ),
+		)
+	);
+	stockland_agent_bridge_qa_assert(
+		'202b11d0ea8dabff0253a81940a73258152e1db3595a8f48746bf4243ccf3cdd' === hash_hmac( 'sha256', $inventory_vector_canonical, $vector_secret ),
+		'PHP inventory canonical HMAC vector differs from the Worker canonical HMAC vector.'
 	);
 
 	// The nonce cleanup is deliberately bounded to 100 options per request.
@@ -316,6 +342,85 @@ try {
 		'The branch-scoped trend aggregate did not match the synthetic authorized fixture.'
 	);
 	stockland_agent_bridge_qa_assert_no_private_keys( $body );
+
+	// Inventory intelligence is a separate signed GET contract. Compare before/after
+	// totals so this test proves the exact synthetic ledger and reservation deltas.
+	$inventory_path = '/wp-json/stockland/v16/agent/inventory-insights';
+	$inventory_baseline_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_baseline_response = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_baseline_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 200 === stockland_agent_bridge_qa_status( $inventory_baseline_response ), 'A valid signed inventory-summary request did not return HTTP 200.' );
+	$inventory_baseline_body = $inventory_baseline_response instanceof WP_REST_Response ? $inventory_baseline_response->get_data() : array();
+	stockland_agent_bridge_qa_assert( isset( $inventory_baseline_body['locations'][0] ), 'The scoped inventory baseline omitted its assigned location.' );
+	$inventory_baseline_location = $inventory_baseline_body['locations'][0];
+	stockland_agent_bridge_qa_assert( (int) $inventory_baseline_location['location_id'] === $branch_one, 'The inventory baseline included a location outside the service account scope.' );
+
+	$inventory_token = strtoupper( substr( hash( 'sha256', wp_generate_uuid4() ), 0, 8 ) );
+	$qa_inventory_sku = 'QA-AGENT-INV-' . $inventory_token;
+	$qa_inventory_requisition_id = 'QAAGENTINV' . $inventory_token;
+	$qa_inventory_reference_ids = array( 'QA-AGENT-INV-' . $inventory_token . '-A', 'QA-AGENT-INV-' . $inventory_token . '-B' );
+	$product_inserted = $wpdb->insert(
+		$product_table,
+		array(
+			'sku'          => $qa_inventory_sku,
+			'product_name' => 'Disposable agent inventory aggregate fixture',
+			'product_type' => 'SIMPLE',
+		),
+		array( '%s', '%s', '%s' )
+	);
+	stockland_agent_bridge_qa_assert( false !== $product_inserted, 'Could not create the synthetic inventory Product Master row: ' . $wpdb->last_error );
+	$inventory_variant_id = (int) $wpdb->insert_id;
+
+	$inventory_specs = array(
+		array( 'location_id' => $branch_one, 'physical_qty' => '10.00', 'reserved_qty' => '3.00', 'reference_id' => $qa_inventory_reference_ids[0] ),
+		array( 'location_id' => $branch_two, 'physical_qty' => '99.00', 'reserved_qty' => '7.00', 'reference_id' => $qa_inventory_reference_ids[1] ),
+	);
+	foreach ( $inventory_specs as $spec ) {
+		$transaction_inserted = $wpdb->insert(
+			$transaction_table,
+			array(
+				'location_id'      => $spec['location_id'],
+				'sku'              => $qa_inventory_sku,
+				'variant_id'       => $inventory_variant_id,
+				'movement_type'    => 'OPENING_BALANCE',
+				'quantity_signed'  => $spec['physical_qty'],
+				'reference_type'   => 'UPGRADE_FIXTURE',
+				'reference_id'     => $spec['reference_id'],
+				'source_line_id'   => '1',
+				'transaction_date' => current_time( 'Y-m-d' ),
+				'created_by'       => 1,
+			)
+		);
+		stockland_agent_bridge_qa_assert( false !== $transaction_inserted, 'Could not seed synthetic stock ledger row: ' . $wpdb->last_error );
+		$reservation_inserted = $wpdb->insert(
+			$stock_reservation_table,
+			array(
+				'location_id'       => $spec['location_id'],
+				'sku'               => $qa_inventory_sku,
+				'variant_id'        => $inventory_variant_id,
+				'requisition_id'    => $qa_inventory_requisition_id,
+				'quantity_reserved' => $spec['reserved_qty'],
+				'status'            => 'Active',
+			)
+		);
+		stockland_agent_bridge_qa_assert( false !== $reservation_inserted, 'Could not seed synthetic active reservation: ' . $wpdb->last_error );
+	}
+
+	$inventory_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+	$inventory_response = stockland_agent_bridge_qa_request( $service_user, array(), $inventory_headers, $inventory_path );
+	stockland_agent_bridge_qa_assert( 200 === stockland_agent_bridge_qa_status( $inventory_response ), 'The signed inventory summary did not return HTTP 200.' );
+	$inventory_body = $inventory_response instanceof WP_REST_Response ? $inventory_response->get_data() : array();
+	stockland_agent_bridge_qa_assert( isset( $inventory_body['agent_contract']['mode'] ) && 'READ_ONLY_AGGREGATES' === $inventory_body['agent_contract']['mode'], 'Inventory summary omitted its read-only aggregate contract.' );
+	stockland_agent_bridge_qa_assert( 'ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT' === ( $inventory_body['source'] ?? '' ), 'Inventory summary reported an unexpected data source.' );
+	stockland_agent_bridge_qa_assert( isset( $inventory_body['locations'] ) && is_array( $inventory_body['locations'] ) && 1 === count( $inventory_body['locations'] ), 'Inventory summary did not return exactly the service account location.' );
+	$inventory_location = $inventory_body['locations'][0];
+	stockland_agent_bridge_qa_assert( (int) $inventory_location['location_id'] === $branch_one, 'Inventory summary exposed an out-of-scope location.' );
+	stockland_agent_bridge_qa_assert( abs( (float) $inventory_location['physical_units'] - (float) $inventory_baseline_location['physical_units'] - 10.0 ) < 0.001, 'Inventory physical units did not reconcile to the synthetic ledger delta.' );
+	stockland_agent_bridge_qa_assert( abs( (float) $inventory_location['reserved_units'] - (float) $inventory_baseline_location['reserved_units'] - 3.0 ) < 0.001, 'Inventory reserved units did not reconcile to the synthetic reservation delta.' );
+	stockland_agent_bridge_qa_assert( abs( (float) $inventory_location['available_units'] - (float) $inventory_baseline_location['available_units'] - 7.0 ) < 0.001, 'Inventory available units did not reconcile to the synthetic ledger/reservation delta.' );
+	stockland_agent_bridge_qa_assert( (int) $inventory_location['active_catalog_sku_count'] === (int) $inventory_baseline_location['active_catalog_sku_count'] + 1, 'Inventory catalog count did not include exactly one synthetic SKU.' );
+	stockland_agent_bridge_qa_assert_no_private_keys( $inventory_body );
+	WP_CLI::log( 'PASS signed inventory summary, assigned-location isolation, ledger/reservation deltas and aggregate-only output.' );
+
 
 	$replay_response = stockland_agent_bridge_qa_request(
 		$service_user,
@@ -369,8 +474,17 @@ try {
 
 	WP_CLI::log( 'PASS valid HMAC, expiry, missing/invalid signature, replay, dedicated capability, active profile, location scope and aggregate-only response.' );
 	WP_CLI::log( 'PASS bounded WordPress wp_options nonce cleanup (100 expired entries per request).' );
-	WP_CLI::log( 'PASS PHP/Worker canonical HMAC test vector.' );
+	WP_CLI::log( 'PASS PHP/Worker retail and inventory canonical HMAC test vectors.' );
 } finally {
+	foreach ( $qa_inventory_reference_ids as $reference_id ) {
+		$wpdb->delete( $transaction_table, array( 'reference_type' => 'UPGRADE_FIXTURE', 'reference_id' => $reference_id ), array( '%s', '%s' ) );
+	}
+	if ( '' !== $qa_inventory_requisition_id ) {
+		$wpdb->delete( $stock_reservation_table, array( 'requisition_id' => $qa_inventory_requisition_id ), array( '%s' ) );
+	}
+	if ( '' !== $qa_inventory_sku ) {
+		$wpdb->delete( $product_table, array( 'sku' => $qa_inventory_sku ), array( '%s' ) );
+	}
 	$wpdb->delete( $sales_table, array( 'sale_id' => $qa_sale_ids[0] ), array( '%s' ) );
 	$wpdb->delete( $sales_table, array( 'sale_id' => $qa_sale_ids[1] ), array( '%s' ) );
 	foreach ( $qa_user_ids as $qa_user_id ) {
