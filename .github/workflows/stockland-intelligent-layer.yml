@@ -1,0 +1,102 @@
+name: Stockland Intelligent Layer
+
+on:
+  push:
+    branches:
+      - infra/stockland-intelligent-technology-layer-2026-11-29
+    paths:
+      - infra/stockland-intelligent-layer/**
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/agent_bridge_integration.php
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - src/stockland-erp-app/includes/rest/class-rest-app.php
+      - src/stockland-erp-app/assets/app.js
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
+      - .github/workflows/stockland-intelligent-layer.yml
+  pull_request:
+    branches:
+      - delivery/stockland-full-erp-completion-2026-11-11
+    paths:
+      - infra/stockland-intelligent-layer/**
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/agent_bridge_integration.php
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - src/stockland-erp-app/includes/rest/class-rest-app.php
+      - src/stockland-erp-app/assets/app.js
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
+      - .github/workflows/stockland-intelligent-layer.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stockland-intelligent-layer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-contract:
+    name: Worker security and local binding checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/stockland-intelligent-layer
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned Wrangler
+        run: npm ci --no-audit --no-fund
+
+      - name: Run HMAC and request-contract tests
+        run: npm test
+
+      - name: Validate Wrangler bindings and type declarations
+        run: npx wrangler types
+
+      - name: Apply D1 migration to local simulator only
+        run: npx wrangler d1 migrations apply DB --local --persist-to .wrangler/d1-test
+
+      - name: Bundle Worker without deploying
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+
+
+  wordpress-readonly-bridge:
+    name: WordPress read-only bridge contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: none
+
+      - name: Lint the exact 16.2.18 REST controller
+        run: php -l src/stockland-erp-app/includes/rest/class-rest-app.php
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check ERP PWA JavaScript syntax
+        run: node --check src/stockland-erp-app/assets/app.js
+
+      - name: Verify agent control-plane, bridge and document-intake contracts
+        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py ci/qa/test_agent_platform_room_contract.py

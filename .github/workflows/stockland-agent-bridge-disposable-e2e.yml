@@ -1,0 +1,190 @@
+name: Stockland 16.2.18 source-only disposable WordPress bridge E2E
+
+on:
+  push:
+    branches:
+      - infra/stockland-intelligent-technology-layer-2026-11-29
+    paths:
+      - src/stockland-erp-app/**
+      - ci/qa/agent_bridge_integration.php
+      - scripts/release/complete_baseline.php
+      - scripts/release/verify_master_installer.php
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - .github/workflows/stockland-16-2-18-fail-closed-security.yml
+      - .github/workflows/master-installer-security-gates.yml
+      - .github/workflows/stockland-agent-bridge-disposable-e2e.yml
+  pull_request:
+    branches:
+      - delivery/stockland-full-erp-completion-2026-11-11
+    paths:
+      - src/stockland-erp-app/**
+      - ci/qa/agent_bridge_integration.php
+      - scripts/release/complete_baseline.php
+      - scripts/release/verify_master_installer.php
+      - ci/qa/test_intelligent_agent_bridge_contract.py
+      - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - .github/workflows/stockland-16-2-18-fail-closed-security.yml
+      - .github/workflows/master-installer-security-gates.yml
+      - .github/workflows/stockland-agent-bridge-disposable-e2e.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stockland-agent-bridge-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: WordPress + ${{ matrix.db }} + PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: mariadb
+            image: mariadb:10.11
+            expected_db: "10.11"
+            php: "8.3"
+          - db: mysql8
+            image: mysql:8.0
+            expected_db: "8.0"
+            php: "8.3"
+          - db: mariadb
+            image: mariadb:10.11
+            expected_db: "10.11"
+            php: "8.4"
+          - db: mysql8
+            image: mysql:8.0
+            expected_db: "8.0"
+            php: "8.4"
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MARIADB_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wp
+          MARIADB_DATABASE: wp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-start-period=15s --health-interval=5s
+          --health-timeout=5s --health-retries=20
+    steps:
+      - name: Checkout exact branch source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, xml, zip, curl, gd
+          ini-values: upload_max_filesize=16M, post_max_size=20M, memory_limit=512M, max_execution_time=60
+          tools: none
+
+      - name: Set up Python contract runner
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run static agent and intake contracts
+        run: |
+          set -euo pipefail
+          python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py ci/qa/test_agent_platform_room_contract.py
+
+      - name: Lint bridge integration and ERP REST source
+        run: |
+          set -euo pipefail
+          php -l ci/qa/agent_bridge_integration.php
+          php -l src/stockland-erp-app/includes/rest/class-rest-app.php
+
+      - name: Assert exact PHP and database runtime
+        env:
+          EXPECTED_PHP: ${{ matrix.php }}
+          EXPECTED_DB: ${{ matrix.expected_db }}
+        run: |
+          set -euo pipefail
+          db_version="$(mysql -h 127.0.0.1 -uroot -proot -Nse 'SELECT VERSION()')"
+          php_version="$(php -r 'echo PHP_VERSION;')"
+          echo "Database: $db_version"
+          echo "PHP: $php_version"
+          case "$db_version" in "$EXPECTED_DB"*) ;; *) echo "Expected DB $EXPECTED_DB, got $db_version"; exit 1;; esac
+          case "$php_version" in "$EXPECTED_PHP"|"$EXPECTED_PHP".*) ;; *) echo "Expected PHP $EXPECTED_PHP, got $php_version"; exit 1;; esac
+          test "$(php -r 'echo ini_get("memory_limit");')" = "512M"
+
+      - name: Install WP-CLI and disposable WordPress
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/wp https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
+          chmod +x /usr/local/bin/wp
+          mkdir -p /tmp/wp
+          wp --allow-root core download --path=/tmp/wp --force
+          wp --path=/tmp/wp --allow-root config create --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
+          wp --path=/tmp/wp --allow-root config set WP_ENVIRONMENT_TYPE local
+          wp --path=/tmp/wp --allow-root core install --url=http://127.0.0.1:8080 --title=Stockland-QA --admin_user=admin --admin_password="$(openssl rand -hex 18)" --admin_email=qa@example.com --skip-email
+          # The HTTP bridge test uses canonical /wp-json/... paths; ensure the disposable site enables REST rewrite rules.
+          wp --path=/tmp/wp --allow-root option update permalink_structure '/%postname%/'
+          wp --path=/tmp/wp --allow-root rewrite flush
+
+      - name: Install the exact ERP source tree directly (no installer rebuild)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/wp/wp-content/plugins/stockland-erp-app
+          cp -a src/stockland-erp-app/. /tmp/wp/wp-content/plugins/stockland-erp-app/
+          wp --path=/tmp/wp --allow-root plugin activate stockland-erp-app/stockland-inventory.php
+
+      - name: Verify disposable 49-key baseline and HR fail-closed state
+        env:
+          STOCKLAND_DISPOSABLE_SITE: "yes"
+        run: |
+          set -euo pipefail
+          wp --path=/tmp/wp --allow-root eval-file scripts/release/complete_baseline.php
+          wp --path=/tmp/wp --allow-root eval-file scripts/release/verify_master_installer.php
+
+      - name: Start loopback WordPress HTTP server for Application Password test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/wp/router.php <<'PHP'
+          <?php
+          $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+          $file = __DIR__ . $path;
+          if ('/' !== $path && is_file($file)) {
+              return false;
+          }
+          require __DIR__ . '/index.php';
+          PHP
+          STOCKLAND_DISPOSABLE_SITE=yes STOCKLAND_AGENT_BRIDGE_SECRET=stockland-disposable-bridge-secret-32-characters php -S 127.0.0.1:8080 -t /tmp/wp /tmp/wp/router.php > /tmp/wp-server.log 2>&1 &
+          echo $! > /tmp/wp-server.pid
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/wp-json/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/wp-server.log
+          exit 1
+
+      - name: Run signed bridge integration with synthetic QA fixtures
+        env:
+          STOCKLAND_DISPOSABLE_SITE: "yes"
+          STOCKLAND_QA_HTTP_BASE_URL: "http://127.0.0.1:8080"
+        run: |
+          set -euo pipefail
+          wp --path=/tmp/wp --allow-root eval-file ci/qa/agent_bridge_integration.php
+
+      - name: Stop loopback server and preserve diagnostic log
+        if: always()
+        run: |
+          if [ -f /tmp/wp-server.pid ]; then
+            kill "$(cat /tmp/wp-server.pid)" 2>/dev/null || true
+          fi
+          if [ -f /tmp/wp-server.log ]; then
+            tail -n 200 /tmp/wp-server.log
+          fi

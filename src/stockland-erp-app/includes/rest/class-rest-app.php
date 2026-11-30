@@ -281,6 +281,39 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		);
 		register_rest_route(
 			self::NAMESPACE_V1,
+			'/app/agent-platform/configuration',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'agent_platform_configuration' ),
+				'permission_callback' => function () {
+					return current_user_can( 'stockland_manage_settings' );
+				},
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_V1,
+			'/app/agent-platform/agents',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'agent_platform_save_agent' ),
+				'permission_callback' => function () {
+					return current_user_can( 'stockland_manage_settings' );
+				},
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_V1,
+			'/app/agent-platform/evaluate',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'agent_platform_evaluate' ),
+				'permission_callback' => function () {
+					return current_user_can( 'stockland_manage_settings' );
+				},
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_V1,
 			'/app/reports/summary',
 			array(
 				'methods'             => 'GET',
@@ -338,6 +371,38 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				'permission_callback' => function () {
 					return $this->can_access_erp_profile();
 				},
+			)
+		);
+		register_rest_route(
+			'stockland/v16',
+			'/agent/insights',
+			array(
+				'methods'             => 'GET',
+				'args'                => array(
+					'period'      => array(
+						'type'              => 'string',
+						'enum'              => array( '7d', '14d', '30d', 'mtd' ),
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'location_id' => array(
+						'type'              => 'integer',
+						'minimum'           => 1,
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'absint',
+					),
+				),
+				'callback'            => array( $this, 'agent_insights' ),
+				'permission_callback' => array( $this, 'can_use_agent_bridge' ),
+			)
+		);
+		register_rest_route(
+			'stockland/v16',
+			'/agent/inventory-insights',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'agent_inventory_insights' ),
+				'permission_callback' => array( $this, 'can_use_agent_bridge' ),
 			)
 		);
 		register_rest_route(
@@ -2770,6 +2835,353 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	 *
 	 * @return mixed The operation result.
 	 */
+	/**
+	 * Returns the configuration-only Agent Platform catalog and saved agent profiles.
+	 *
+	 * @return WP_REST_Response|WP_Error Agent Platform catalog.
+	 */
+	public function agent_platform_configuration() {
+		$config = get_option( 'stockland_agent_platform_config_v1', array() );
+		if ( ! is_array( $config ) ) {
+			return new WP_Error( 'agent_platform_store_invalid', 'The Agent Platform configuration store is invalid.', array( 'status' => 503 ) );
+		}
+		$agents = isset( $config['agents'] ) && is_array( $config['agents'] ) ? $config['agents'] : array();
+		$agents = array_values( array_filter( $agents, static function ( $agent ) {
+			return is_array( $agent ) && ! empty( $agent['id'] );
+		} ) );
+		$catalog = $this->agent_platform_catalog();
+		return rest_ensure_response(
+			array(
+				'product_version' => '16.2.18',
+				'schema_version'  => 1,
+				'revision'         => isset( $config['revision'] ) ? absint( $config['revision'] ) : 0,
+				'updated_at'       => isset( $config['updated_at'] ) ? (string) $config['updated_at'] : null,
+				'agents'           => $agents,
+				'templates'        => $catalog['specialists'],
+				'audience_roles'   => $catalog['roles'],
+				'capabilities'     => $catalog['capabilities'],
+				'tools'            => $catalog['tools'],
+				'providers'        => $catalog['providers'],
+				'knowledge'        => $catalog['knowledge'],
+				'runtime'          => $catalog['runtime'],
+			)
+		);
+	}
+
+	/**
+	 * Defines the built-in specialist templates and the strict capability allowlist.
+	 *
+	 * @return array<string,mixed> Agent Platform catalog.
+	 */
+	private function agent_platform_catalog() {
+		return array(
+			'specialists' => array(
+				array( 'id' => 'product_catalog', 'name' => 'Product & Catalog Agent', 'purpose' => 'Product identification, SKU mapping, barcode and variant validation, catalog import preparation.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'inventory_wms', 'name' => 'Inventory & WMS Agent', 'purpose' => 'Authorized stock availability analysis, reservations, transfer and replenishment recommendations.', 'default_roles' => array( 'owner', 'management', 'warehouse_manager' ) ),
+				array( 'id' => 'retail_pos', 'name' => 'Retail & POS Agent', 'purpose' => 'Read-only retail insights, import validation planning and exception explanation.', 'default_roles' => array( 'owner', 'management', 'branch_manager' ) ),
+				array( 'id' => 'wholesale_procurement', 'name' => 'Wholesale & Procurement Agent', 'purpose' => 'Supplier and bulk-order analysis, quotation comparison and procurement preparation.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'finance_intelligence', 'name' => 'Finance Intelligence Agent', 'purpose' => 'Authorized financial reporting explanations and reconciliation preparation.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'hr_payroll', 'name' => 'HR & Payroll Agent', 'purpose' => 'Future HR workflow assistance subject to dedicated record-level controls and privacy review.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'management_intelligence', 'name' => 'Management Intelligence Agent', 'purpose' => 'Evidence-grounded management reporting and decision support.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'data_intake', 'name' => 'Data Intake Agent', 'purpose' => 'Future approved document and file extraction into existing ERP staging paths.', 'default_roles' => array( 'owner', 'management' ) ),
+				array( 'id' => 'operations_reconciliation', 'name' => 'Operations & Reconciliation Agent', 'purpose' => 'Exception detection, reconciliation analysis and proposed operational follow-up.', 'default_roles' => array( 'owner', 'management', 'warehouse_manager' ) ),
+			),
+			'roles' => array(
+				array( 'id' => 'owner', 'name' => 'Owner' ),
+				array( 'id' => 'management', 'name' => 'Management' ),
+				array( 'id' => 'branch_manager', 'name' => 'Branch Manager' ),
+				array( 'id' => 'sales_employee', 'name' => 'Sales Employee' ),
+				array( 'id' => 'warehouse_manager', 'name' => 'Warehouse Manager' ),
+				array( 'id' => 'warehouse_employee', 'name' => 'Warehouse Employee' ),
+				array( 'id' => 'auditor', 'name' => 'Auditor' ),
+			),
+			'capabilities' => array(
+				array( 'id' => 'erp.retail.insights.read', 'name' => 'Read retail aggregate insights', 'status' => 'AVAILABLE', 'assignable' => true, 'mode' => 'READ_ONLY', 'data_scope' => 'Existing ERP profile and assigned branch/location scope', 'description' => 'Uses the existing aggregate-only agent insights route; no individual sales or personal records.' ),
+				array( 'id' => 'erp.inventory.summary.read', 'name' => 'Read inventory availability summary', 'status' => 'AVAILABLE', 'assignable' => true, 'mode' => 'READ_ONLY', 'data_scope' => 'Existing ERP profile and assigned branch/location scope', 'description' => 'Returns per-location totals for physical, reserved, available and in-transit units; no SKU or person-level rows.' ),
+				array( 'id' => 'erp.inventory.read', 'name' => 'Read inventory and WMS data', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires a purpose-built scoped ERP query contract and tests.' ),
+				array( 'id' => 'erp.products.read', 'name' => 'Read Product Master data', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires a purpose-built scoped ERP query contract and tests.' ),
+				array( 'id' => 'erp.finance.read', 'name' => 'Read finance summaries', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires finance-specific privacy and scope tests.' ),
+				array( 'id' => 'erp.hr.read', 'name' => 'Read HR and payroll data', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Blocked until dedicated HR authorization and data-protection contracts exist.' ),
+				array( 'id' => 'erp.document.intake', 'name' => 'Validate approved document intake', 'status' => 'CONTRACT_ONLY_DISABLED', 'assignable' => false, 'mode' => 'STAGE_ONLY', 'data_scope' => 'No mailbox or Drive content is connected', 'description' => 'The document-intake contract remains disabled.' ),
+			),
+			'tools' => array(
+				array( 'id' => 'tool.erp.retail.insights.read', 'capability_id' => 'erp.retail.insights.read', 'name' => 'ERP Retail Insights', 'status' => 'AVAILABLE', 'method' => 'GET', 'side_effects' => 'NONE' ),
+				array( 'id' => 'tool.erp.inventory.summary.read', 'capability_id' => 'erp.inventory.summary.read', 'name' => 'ERP Inventory Summary', 'status' => 'AVAILABLE', 'method' => 'GET', 'side_effects' => 'NONE' ),
+				array( 'id' => 'tool.erp.generic_sql', 'name' => 'Generic SQL or CRUD', 'status' => 'PROHIBITED', 'assignable' => false ),
+				array( 'id' => 'tool.erp.business_posting', 'name' => 'Business transaction posting', 'status' => 'PROHIBITED', 'assignable' => false ),
+			),
+			'providers' => array(
+				array( 'id' => 'none', 'name' => 'No model provider selected', 'status' => 'NOT_SELECTED' ),
+				array( 'id' => 'openai', 'name' => 'OpenAI', 'status' => 'NOT_CONFIGURED' ),
+				array( 'id' => 'anthropic', 'name' => 'Anthropic', 'status' => 'NOT_CONFIGURED' ),
+				array( 'id' => 'google', 'name' => 'Google', 'status' => 'NOT_CONFIGURED' ),
+				array( 'id' => 'cloudflare_workers_ai', 'name' => 'Cloudflare Workers AI', 'status' => 'NOT_CONFIGURED' ),
+			),
+			'knowledge' => array( 'status' => 'NOT_CONNECTED', 'items' => array(), 'detail' => 'Approved SOPs and business documents are not yet connected to an agent knowledge service.' ),
+			'runtime' => array( 'status' => 'SOURCE_ONLY_NOT_DEPLOYED', 'workflow_status' => 'NOT_PROVISIONED', 'activation_enabled' => false, 'model_calls_enabled' => false, 'd1_status' => 'NOT_PROVISIONED', 'detail' => 'Agent profiles are configuration only. No agent can execute or make ERP changes.' ),
+		);
+	}
+
+	/**
+	 * Validates a submitted agent profile against the exact configuration schema.
+	 *
+	 * @param mixed $payload JSON request body.
+	 * @return array|WP_Error Normalized configuration or validation error.
+	 */
+	private function agent_platform_validate_agent_payload( $payload ) {
+		if ( ! is_array( $payload ) ) {
+			return new WP_Error( 'agent_config_invalid', 'Submit a JSON object containing one agent configuration.', array( 'status' => 400 ) );
+		}
+		$expected = array( 'id', 'name', 'specialist', 'purpose', 'audience_roles', 'provider', 'model', 'instructions', 'capabilities', 'status' );
+		$actual = array_keys( $payload );
+		sort( $actual );
+		$expected_sorted = $expected;
+		sort( $expected_sorted );
+		if ( $actual !== $expected_sorted ) {
+			return new WP_Error( 'agent_config_fields_invalid', 'The agent configuration contains unknown or missing fields.', array( 'status' => 422 ) );
+		}
+
+		$name = sanitize_text_field( wp_unslash( (string) $payload['name'] ) );
+		$specialist = sanitize_key( (string) $payload['specialist'] );
+		$purpose = sanitize_textarea_field( wp_unslash( (string) $payload['purpose'] ) );
+		$provider = sanitize_key( (string) $payload['provider'] );
+		$model = sanitize_text_field( wp_unslash( (string) $payload['model'] ) );
+		$instructions = sanitize_textarea_field( wp_unslash( (string) $payload['instructions'] ) );
+		$status = strtoupper( sanitize_key( (string) $payload['status'] ) );
+		$raw_id = (string) $payload['id'];
+		$id = sanitize_key( $raw_id );
+		$catalog = $this->agent_platform_catalog();
+
+		$specialist_ids = array_map( static function ( $item ) { return $item['id']; }, $catalog['specialists'] );
+		if ( '' === $name || strlen( $name ) > 80 || '' === $purpose || strlen( $purpose ) > 500 || ! in_array( $specialist, $specialist_ids, true ) ) {
+			return new WP_Error( 'agent_config_identity_invalid', 'Provide a name, purpose and supported specialist family.', array( 'status' => 422 ) );
+		}
+		$provider_ids = array_map( static function ( $item ) { return $item['id']; }, $catalog['providers'] );
+		if ( ! in_array( $provider, $provider_ids, true ) || strlen( $model ) > 120 || ( 'none' === $provider && '' !== $model ) ) {
+			return new WP_Error( 'agent_config_provider_invalid', 'Choose a listed provider and a compatible model label of at most 120 characters.', array( 'status' => 422 ) );
+		}
+		if ( strlen( $instructions ) > 4000 ) {
+			return new WP_Error( 'agent_config_instructions_too_long', 'Agent instructions must be 4,000 characters or fewer.', array( 'status' => 422 ) );
+		}
+		if ( preg_match( '/(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA|EC|OPENSSH) PRIVATE KEY-----|(?:api[_ -]?key|secret|password)\\s*[:=]\\s*\\S+|bearer\\s+[A-Za-z0-9._-]{20,})/i', $instructions ) ) {
+			return new WP_Error( 'agent_config_secret_detected', 'Do not place API keys, passwords, bearer tokens or private keys in agent instructions.', array( 'status' => 422 ) );
+		}
+
+		if ( ! is_array( $payload['audience_roles'] ) || empty( $payload['audience_roles'] ) || count( $payload['audience_roles'] ) > 7 ) {
+			return new WP_Error( 'agent_config_roles_invalid', 'Select at least one supported audience role.', array( 'status' => 422 ) );
+		}
+		$allowed_roles = array_map( static function ( $item ) { return $item['id']; }, $catalog['roles'] );
+		$audience_roles = array();
+		foreach ( $payload['audience_roles'] as $role_value ) {
+			if ( ! is_string( $role_value ) ) {
+				return new WP_Error( 'agent_config_role_not_allowed', 'One or more audience roles are not supported.', array( 'status' => 422 ) );
+			}
+			$role = sanitize_key( $role_value );
+			if ( $role !== $role_value || ! in_array( $role, $allowed_roles, true ) ) {
+				return new WP_Error( 'agent_config_role_not_allowed', 'One or more audience roles are not supported.', array( 'status' => 422 ) );
+			}
+			$audience_roles[] = $role;
+		}
+		$audience_roles = array_values( array_unique( $audience_roles ) );
+
+		if ( ! is_array( $payload['capabilities'] ) || count( $payload['capabilities'] ) > 2 ) {
+			return new WP_Error( 'agent_config_capabilities_invalid', 'Only connected read-only capabilities may be assigned in this release.', array( 'status' => 422 ) );
+		}
+		$allowed_capabilities = array( 'erp.retail.insights.read', 'erp.inventory.summary.read' );
+		$capabilities = array();
+		foreach ( $payload['capabilities'] as $capability_value ) {
+			if ( ! is_string( $capability_value ) ) {
+				return new WP_Error( 'agent_config_capability_not_available', 'That capability is not connected or assignable.', array( 'status' => 422 ) );
+			}
+			$capability = trim( $capability_value );
+			if ( ! in_array( $capability, $allowed_capabilities, true ) ) {
+				return new WP_Error( 'agent_config_capability_not_available', 'That capability is not connected or assignable.', array( 'status' => 422 ) );
+			}
+			$capabilities[] = $capability;
+		}
+		$capabilities = array_values( array_unique( $capabilities ) );
+
+		if ( 'ACTIVE' === $status ) {
+			return new WP_Error( 'agent_activation_unavailable', 'Activation is disabled until the agent runtime, provider gateway and execution controls are deployed and verified.', array( 'status' => 409 ) );
+		}
+		if ( ! in_array( $status, array( 'DRAFT', 'SUSPENDED', 'RETIRED' ), true ) ) {
+			return new WP_Error( 'agent_config_status_invalid', 'Choose Draft, Suspended or Retired. Active execution is not available.', array( 'status' => 422 ) );
+		}
+		if ( ( '' !== $raw_id && $id !== $raw_id ) || ( '' !== $id && ! preg_match( '/^[a-z0-9_-]{1,48}$/D', $id ) ) ) {
+			return new WP_Error( 'agent_config_id_invalid', 'The agent identifier is invalid.', array( 'status' => 422 ) );
+		}
+
+		return array(
+			'id' => $id, 'name' => $name, 'specialist' => $specialist, 'purpose' => $purpose,
+			'audience_roles' => $audience_roles, 'provider' => $provider, 'model' => $model,
+			'instructions' => $instructions, 'capabilities' => $capabilities,
+			'status' => $status, 'execution_mode' => 'CONFIGURATION_ONLY_NOT_EXECUTABLE',
+		);
+	}
+
+	/**
+	 * Saves one configuration-only agent profile and appends an audit event.
+	 *
+	 * @param WP_REST_Request $request Agent configuration JSON.
+	 * @return WP_REST_Response|WP_Error Saved metadata or an error.
+	 */
+	public function agent_platform_save_agent( WP_REST_Request $request ) {
+		global $wpdb;
+		$validated = $this->agent_platform_validate_agent_payload( $request->get_json_params() );
+		if ( is_wp_error( $validated ) ) {
+			return $validated;
+		}
+		$lock_name = 'stockland_agent_platform_config';
+		$locked = Stockland_DB::read_var( $wpdb->prepare( 'SELECT GET_LOCK(%s,5)', $lock_name ) );
+		if ( '1' !== (string) $locked ) {
+			return new WP_Error( 'agent_config_busy', 'The Agent Platform configuration is busy. Retry the save.', array( 'status' => 503 ) );
+		}
+		$option_name = 'stockland_agent_platform_config_v1';
+		$original_value = get_option( $option_name, false );
+		$option_exists = false !== $original_value;
+		$original = $option_exists ? $original_value : array( 'schema_version' => 1, 'revision' => 0, 'agents' => array() );
+		$transaction = false;
+
+		try {
+			if ( ! is_array( $original ) || ! isset( $original['agents'] ) || ! is_array( $original['agents'] ) ) {
+				return new WP_Error( 'agent_config_store_invalid', 'The existing Agent Platform configuration cannot be safely updated.', array( 'status' => 503 ) );
+			}
+			$agents = array_values( $original['agents'] );
+			$index = null;
+			if ( '' !== $validated['id'] ) {
+				foreach ( $agents as $agent_index => $existing ) {
+					if ( is_array( $existing ) && isset( $existing['id'] ) && hash_equals( (string) $existing['id'], $validated['id'] ) ) {
+						$index = $agent_index;
+						break;
+					}
+				}
+				if ( null === $index ) {
+					return new WP_Error( 'agent_config_not_found', 'The agent profile to update was not found.', array( 'status' => 404 ) );
+				}
+			}
+			if ( null === $index ) {
+				$validated['id'] = 'agent_' . str_replace( '-', '', wp_generate_uuid4() );
+			}
+			foreach ( $agents as $agent_index => $existing ) {
+				if ( $agent_index !== $index && is_array( $existing ) && isset( $existing['name'] ) && 0 === strcasecmp( (string) $existing['name'], $validated['name'] ) ) {
+					return new WP_Error( 'agent_config_name_exists', 'An agent with this name already exists. Choose a distinct name.', array( 'status' => 409 ) );
+				}
+			}
+			$now = current_time( 'mysql' );
+			$previous_agent = null !== $index ? $agents[ $index ] : null;
+			$agent = array_merge(
+				$validated,
+				array(
+					'created_at' => is_array( $previous_agent ) && isset( $previous_agent['created_at'] ) ? $previous_agent['created_at'] : $now,
+					'created_by' => is_array( $previous_agent ) && isset( $previous_agent['created_by'] ) ? absint( $previous_agent['created_by'] ) : get_current_user_id(),
+					'updated_at' => $now,
+					'updated_by' => get_current_user_id(),
+					'configuration_version' => is_array( $previous_agent ) && isset( $previous_agent['configuration_version'] ) ? absint( $previous_agent['configuration_version'] ) + 1 : 1,
+				)
+			);
+			if ( null === $index ) {
+				$agents[] = $agent;
+			} else {
+				$agents[ $index ] = $agent;
+			}
+			$previous_revision = isset( $original['revision'] ) ? absint( $original['revision'] ) : 0;
+			$next = array( 'schema_version' => 1, 'revision' => $previous_revision + 1, 'updated_at' => $now, 'updated_by' => get_current_user_id(), 'agents' => array_values( $agents ) );
+			if ( false === Stockland_DB::execute_query( 'START TRANSACTION' ) ) {
+				return new WP_Error( 'agent_config_transaction_failed', 'The configuration transaction could not be started.', array( 'status' => 500 ) );
+			}
+			$transaction = true;
+			if ( ! update_option( $option_name, $next, false ) ) {
+				throw new RuntimeException( 'Configuration option update failed.' );
+			}
+			$action = null === $previous_agent ? 'AGENT_CONFIG_CREATE' : 'AGENT_CONFIG_UPDATE';
+			if ( ! class_exists( 'Stockland_Audit' ) || ! Stockland_Audit::log(
+				get_current_user_id(), null, $action, null, null,
+				null === $previous_agent ? null : 'revision ' . absint( $previous_agent['configuration_version'] ?? 0 ),
+				'revision ' . absint( $agent['configuration_version'] ),
+				'Agent configuration metadata saved; execution remains disabled.', $agent['id']
+			) ) {
+				throw new RuntimeException( 'Agent Platform audit append failed.' );
+			}
+			if ( false === Stockland_DB::execute_query( 'COMMIT' ) ) {
+				throw new RuntimeException( 'Agent Platform configuration commit failed.' );
+			}
+			$transaction = false;
+			return rest_ensure_response( array( 'agent' => $agent, 'revision' => $next['revision'], 'execution_status' => 'CONFIGURATION_ONLY_NOT_EXECUTABLE' ) );
+		} catch ( Throwable $error ) {
+			if ( $transaction ) {
+				Stockland_DB::execute_query( 'ROLLBACK' );
+			}
+			if ( $option_exists ) {
+				update_option( $option_name, $original, false );
+			} else {
+				delete_option( $option_name );
+			}
+			return new WP_Error( 'agent_config_save_failed', 'The configuration was not saved. Audit and transaction controls rejected the change.', array( 'status' => 409 ) );
+		} finally {
+			Stockland_DB::read_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
+	}
+
+	/**
+	 * Performs deterministic configuration checks only; it never calls a model or runs an agent.
+	 *
+	 * @param WP_REST_Request $request JSON containing the saved agent identifier.
+	 * @return WP_REST_Response|WP_Error Configuration-check receipt.
+	 */
+	public function agent_platform_evaluate( WP_REST_Request $request ) {
+		$payload = $request->get_json_params();
+		if ( ! is_array( $payload ) || 1 !== count( $payload ) || ! isset( $payload['id'] ) ) {
+			return new WP_Error( 'agent_evaluation_request_invalid', 'Provide only the saved agent identifier.', array( 'status' => 400 ) );
+		}
+		$id = sanitize_key( (string) $payload['id'] );
+		$config = get_option( 'stockland_agent_platform_config_v1', array() );
+		$agents = is_array( $config ) && isset( $config['agents'] ) && is_array( $config['agents'] ) ? $config['agents'] : array();
+		$agent = null;
+		foreach ( $agents as $candidate ) {
+			if ( is_array( $candidate ) && isset( $candidate['id'] ) && hash_equals( (string) $candidate['id'], $id ) ) {
+				$agent = $candidate;
+				break;
+			}
+		}
+		if ( null === $agent ) {
+			return new WP_Error( 'agent_evaluation_not_found', 'The saved agent profile was not found.', array( 'status' => 404 ) );
+		}
+		$allowed_capabilities = array( 'erp.retail.insights.read', 'erp.inventory.summary.read' );
+		$capabilities_valid = isset( $agent['capabilities'] ) && is_array( $agent['capabilities'] ) && count( $agent['capabilities'] ) <= 2;
+		if ( $capabilities_valid ) {
+			foreach ( $agent['capabilities'] as $capability ) {
+				if ( ! is_string( $capability ) || ! in_array( $capability, $allowed_capabilities, true ) ) {
+					$capabilities_valid = false;
+					break;
+				}
+			}
+		}
+		$schema_valid = ! empty( $agent['name'] ) && ! empty( $agent['purpose'] ) && ! empty( $agent['specialist'] ) && ! empty( $agent['audience_roles'] );
+		$provider = isset( $agent['provider'] ) ? (string) $agent['provider'] : 'none';
+		$checks = array(
+			array( 'id' => 'configuration_schema', 'status' => $schema_valid ? 'PASS' : 'FAIL', 'detail' => 'Required configuration fields and specialist identity.' ),
+			array( 'id' => 'capability_allowlist', 'status' => $capabilities_valid ? 'PASS' : 'FAIL', 'detail' => 'Only explicitly connected, read-only capabilities are assignable.' ),
+			array( 'id' => 'model_provider', 'status' => 'none' === $provider ? 'NOT_SELECTED' : 'NOT_CONFIGURED', 'detail' => 'No model provider credentials or execution adapter are configured.' ),
+			array( 'id' => 'knowledge_sources', 'status' => 'NOT_CONNECTED', 'detail' => 'No approved knowledge source is connected to the runtime.' ),
+			array( 'id' => 'agent_runtime', 'status' => 'NOT_DEPLOYED', 'detail' => 'The Worker and Workflow runtime has not been provisioned.' ),
+			array( 'id' => 'activation', 'status' => 'BLOCKED', 'detail' => 'Activation and model execution remain disabled.' ),
+		);
+		if ( ! class_exists( 'Stockland_Audit' ) || ! Stockland_Audit::log( get_current_user_id(), null, 'AGENT_CONFIG_EVALUATE', null, null, null, 'CONFIGURATION_VALIDATION_ONLY', 'Configuration checks only; no model call or agent execution.', $id ) ) {
+			return new WP_Error( 'agent_evaluation_audit_failed', 'The configuration validation receipt could not be audited.', array( 'status' => 503 ) );
+		}
+		return rest_ensure_response(
+			array(
+				'agent_id' => $id,
+				'result' => 'CONFIGURATION_VALIDATION_ONLY',
+				'configuration_valid' => $schema_valid && $capabilities_valid,
+				'activation_allowed' => false,
+				'checks' => $checks,
+				'generated_at' => current_time( 'c' ),
+				'disclaimer' => 'This receipt validates configuration metadata only. It is not an AI evaluation, model response, runtime test or activation approval.',
+			)
+		);
+	}
+
 	public function settings() {
 		global $wpdb;
 		return rest_ensure_response( Stockland_DB::read_results( 'SELECT setting_key,setting_value,updated_at FROM ' . Stockland_DB::table( 'settings' ) . " WHERE setting_key NOT LIKE '__stockland_sequence__%' ORDER BY setting_key", ARRAY_A ) );}
@@ -3145,6 +3557,304 @@ class Stockland_REST_App extends Stockland_REST_Base {
 					'location_id' => $filter_loc,
 				),
 				'source'       => 'CLOSED_RETAIL_SALES_ONLY',
+			)
+		);
+	}
+
+	/**
+	 * Restricts the agent bridge to a specifically provisioned read-only service account.
+	 *
+	 * The custom capability is not granted to any role by this implementation. An Owner
+	 * must assign it to a dedicated WordPress Application Password user with an active
+	 * Stockland ERP profile and only the intended location scope.
+	 *
+	 * @return bool Whether the current service account may use the read-only agent bridge.
+	 */
+	/**
+	 * Validates the external orchestrator's signed, read-only bridge request.
+	 *
+	 * @param WP_REST_Request $request Signed GET request.
+	 * @return bool|WP_Error Whether the request has a fresh, valid HMAC and nonce.
+	 */
+	private function verify_agent_bridge_signature( WP_REST_Request $request ) {
+		$secret = defined( 'STOCKLAND_AGENT_BRIDGE_SECRET' ) ? (string) STOCKLAND_AGENT_BRIDGE_SECRET : (string) getenv( 'STOCKLAND_AGENT_BRIDGE_SECRET' );
+		if ( strlen( $secret ) < 32 ) {
+			return new WP_Error( 'agent_bridge_not_configured', 'The Stockland agent bridge signature secret is not configured.', array( 'status' => 503 ) );
+		}
+
+		$timestamp       = (string) $request->get_header( 'x-stockland-timestamp' );
+		$nonce           = (string) $request->get_header( 'x-stockland-nonce' );
+		$idempotency_key = (string) $request->get_header( 'x-stockland-idempotency-key' );
+		$signature       = (string) $request->get_header( 'x-stockland-signature' );
+
+		if ( ! preg_match( '/^[0-9]{10}$/', $timestamp ) ) {
+			return new WP_Error( 'agent_bridge_timestamp_invalid', 'The agent bridge timestamp is invalid.', array( 'status' => 401 ) );
+		}
+		$now = time();
+		if ( abs( $now - (int) $timestamp ) > 300 ) {
+			return new WP_Error( 'agent_bridge_timestamp_expired', 'The agent bridge request has expired.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9_-]{16,128}$/', $nonce ) ) {
+			return new WP_Error( 'agent_bridge_nonce_invalid', 'The agent bridge nonce is invalid.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9._:-]{8,128}$/', $idempotency_key ) ) {
+			return new WP_Error( 'agent_bridge_idempotency_invalid', 'The agent bridge idempotency key is invalid.', array( 'status' => 401 ) );
+		}
+		if ( ! preg_match( '/^[a-f0-9]{64}$/i', $signature ) ) {
+			return new WP_Error( 'agent_bridge_signature_invalid', 'The agent bridge signature is invalid.', array( 'status' => 401 ) );
+		}
+
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+		$route_path  = untrailingslashit( $path );
+		$query       = $request->get_query_params();
+		if ( ! is_array( $query ) ) {
+			return new WP_Error( 'agent_bridge_query_invalid', 'The agent bridge query is invalid.', array( 'status' => 400 ) );
+		}
+		$allowed_query_keys = array();
+		if ( preg_match( '#/agent/insights$#', $route_path ) ) {
+			$allowed_query_keys = array( 'location_id', 'period' );
+		} elseif ( ! preg_match( '#/agent/inventory-insights$#', $route_path ) ) {
+			return new WP_Error( 'agent_bridge_route_not_allowed', 'The requested agent bridge route is not allowed.', array( 'status' => 404 ) );
+		}
+		foreach ( array_keys( $query ) as $query_key ) {
+			if ( ! in_array( (string) $query_key, $allowed_query_keys, true ) ) {
+				return new WP_Error( 'agent_bridge_query_not_allowed', 'The requested agent bridge query parameter is not allowed.', array( 'status' => 400 ) );
+			}
+		}
+		ksort( $query, SORT_STRING );
+		foreach ( $query as $value ) {
+			if ( ! is_scalar( $value ) ) {
+				return new WP_Error( 'agent_bridge_query_invalid', 'Only scalar query parameters are accepted.', array( 'status' => 400 ) );
+			}
+		}
+		$query_string = http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+		$body_hash    = hash( 'sha256', (string) $request->get_body() );
+		$canonical    = implode(
+			"\n",
+			array(
+				strtoupper( $request->get_method() ),
+				$path,
+				$query_string,
+				$timestamp,
+				$nonce,
+				$idempotency_key,
+				$body_hash,
+			)
+		);
+		$expected_signature = hash_hmac( 'sha256', $canonical, $secret );
+		if ( ! hash_equals( $expected_signature, strtolower( $signature ) ) ) {
+			return new WP_Error( 'agent_bridge_signature_mismatch', 'The agent bridge signature could not be verified.', array( 'status' => 401 ) );
+		}
+
+		global $wpdb;
+		$nonce_prefix = 'stockland_agent_nonce_';
+		$cleanup      = $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d LIMIT 100",
+				$wpdb->options,
+				$wpdb->esc_like( $nonce_prefix ) . '%',
+				$now
+			)
+		);
+		if ( false === $cleanup ) {
+			return new WP_Error( 'agent_bridge_nonce_store_unavailable', 'The agent bridge replay store is unavailable.', array( 'status' => 503 ) );
+		}
+		$nonce_option = $nonce_prefix . hash( 'sha256', $nonce );
+		if ( ! add_option( $nonce_option, (string) ( $now + 600 ), '', false ) ) {
+			return new WP_Error( 'agent_bridge_replay_detected', 'The agent bridge nonce has already been used.', array( 'status' => 409 ) );
+		}
+		return true;
+	}
+
+	public function can_use_agent_bridge( $request ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'stockland_use_agent_bridge' ) ) {
+			return false;
+		}
+		if ( true !== Stockland_Authority::assert_profile() ) {
+			return false;
+		}
+
+		// Only a dedicated, explicitly assigned branch/warehouse identity may use
+		// the bridge. Company-wide Owner, Management and Auditor profiles must not
+		// inherit unscoped access through scope_locations().
+		$profile = Stockland_Authority::profile();
+		if ( ! is_array( $profile ) || Stockland_Authority::company_scope() ) {
+			return false;
+		}
+		$primary_location_id   = absint( $profile['branch_location_id'] ?? 0 );
+		$assigned_location_ids = array_values(
+			array_unique(
+				array_filter(
+					array_map( 'absint', (array) Stockland_Authority::location_ids() )
+				)
+			)
+		);
+		if ( $primary_location_id <= 0 || ! in_array( $primary_location_id, $assigned_location_ids, true ) ) {
+			return false;
+		}
+
+		global $wpdb;
+		$active_primary_location = Stockland_DB::read_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE id=%d AND is_active=1 AND location_type IN (%s,%s) LIMIT 1',
+				Stockland_DB::table( 'locations' ),
+				$primary_location_id,
+				'BRANCH',
+				'WAREHOUSE'
+			)
+		);
+		if ( absint( $active_primary_location ) !== $primary_location_id ) {
+			return false;
+		}
+
+		return $request instanceof WP_REST_Request ? $this->verify_agent_bridge_signature( $request ) : false;
+	}
+
+	/**
+	 * Returns an aggregate-only insight pack for a provisioned agent service account.
+	 *
+	 * It reuses the existing dashboard query and therefore the existing ERP profile and
+	 * branch/location scope. Individual sale records and their identifiers are removed.
+	 *
+	 * @param WP_REST_Request $request Period and optional location filter.
+	 * @return WP_REST_Response|WP_Error Aggregate-only, scoped insights or an error.
+	 */
+	public function agent_insights( WP_REST_Request $request ) {
+		$insights = $this->dashboard_insights( $request );
+		if ( is_wp_error( $insights ) ) {
+			return $insights;
+		}
+
+		$data = $insights instanceof WP_REST_Response ? $insights->get_data() : $insights;
+		if ( ! is_array( $data ) ) {
+			return new WP_Error( 'agent_insights_unavailable', 'Authorized ERP insights could not be materialized.', array( 'status' => 503 ) );
+		}
+
+		unset( $data['recent_sales'] );
+		$data['agent_contract'] = array(
+			'version' => 1,
+			'mode'    => 'READ_ONLY_AGGREGATES',
+			'source'  => 'CLOSED_RETAIL_SALES_ONLY',
+		);
+		$data['source']       = 'CLOSED_RETAIL_SALES_ONLY';
+		$data['generated_at'] = current_time( 'c' );
+
+		return rest_ensure_response( $data );
+	}
+
+
+	/**
+	 * Returns assigned-location inventory aggregates for a signed read-only agent.
+	 *
+	 * The query is deliberately fixed and projects no SKU, product, transfer or person rows.
+	 * It reads the authoritative stock ledger, active reservations and in-transit quantities.
+	 *
+	 * @param WP_REST_Request $request Signed service-account request.
+	 * @return WP_REST_Response|WP_Error Location-scoped inventory aggregates or an error.
+	 */
+	public function agent_inventory_insights( WP_REST_Request $request ) {
+		global $wpdb;
+		$scope = $this->scope_locations();
+		if ( false === $scope ) {
+			return new WP_Error( 'location_scope_unavailable', 'A valid Stockland location scope is required for inventory analytics.', array( 'status' => 403 ) );
+		}
+
+		$products     = Stockland_DB::table( 'products' );
+		$locations    = Stockland_DB::table( 'locations' );
+		$transactions = Stockland_DB::table( 'transactions' );
+		$reservations = Stockland_DB::table( 'reservations' );
+		$transfers    = Stockland_DB::table( 'transfers' );
+
+		$stock_sql = "SELECT l.id location_id,l.location_name,l.location_type,
+			COUNT(DISTINCT p.variant_id) active_catalog_sku_count,
+			COALESCE(SUM(COALESCE(b.physical_stock,0)),0) physical_units,
+			COALESCE(SUM(COALESCE(a.reserved_stock,0)),0) reserved_units,
+			COALESCE(SUM(GREATEST(0,COALESCE(b.physical_stock,0)-COALESCE(a.reserved_stock,0))),0) available_units,
+			COALESCE(SUM(COALESCE(i.inbound_stock,0)),0) inbound_units,
+			COALESCE(SUM(CASE WHEN COALESCE(a.reserved_stock,0)>COALESCE(b.physical_stock,0) THEN 1 ELSE 0 END),0) over_reserved_sku_count
+			FROM %i l
+			LEFT JOIN %i p ON p.is_active=1 AND p.product_type<>'STYLE'
+			LEFT JOIN (
+				SELECT t.location_id,COALESCE(t.variant_id,legacy_p.variant_id) variant_id,SUM(t.quantity_signed) physical_stock
+				FROM %i t LEFT JOIN %i legacy_p ON t.variant_id IS NULL AND legacy_p.sku=t.sku
+				WHERE COALESCE(t.variant_id,legacy_p.variant_id) IS NOT NULL
+				GROUP BY t.location_id,COALESCE(t.variant_id,legacy_p.variant_id)
+			) b ON b.variant_id=p.variant_id AND b.location_id=l.id
+			LEFT JOIN (
+				SELECT r.location_id,COALESCE(r.variant_id,legacy_r.variant_id) variant_id,SUM(r.quantity_reserved) reserved_stock
+				FROM %i r LEFT JOIN %i legacy_r ON r.variant_id IS NULL AND legacy_r.sku=r.sku
+				WHERE r.status='Active' AND COALESCE(r.variant_id,legacy_r.variant_id) IS NOT NULL
+				GROUP BY r.location_id,COALESCE(r.variant_id,legacy_r.variant_id)
+			) a ON a.variant_id=p.variant_id AND a.location_id=l.id
+			LEFT JOIN (
+				SELECT t.to_location_id location_id,COALESCE(t.variant_id,inbound_p.variant_id) variant_id,
+					SUM(GREATEST(0,COALESCE(t.dispatched_qty,0)-COALESCE(t.received_qty,0))) inbound_stock
+				FROM %i t LEFT JOIN %i inbound_p ON t.variant_id IS NULL AND inbound_p.sku=t.sku
+				WHERE t.status='In Transit' AND COALESCE(t.variant_id,inbound_p.variant_id) IS NOT NULL
+				GROUP BY t.to_location_id,COALESCE(t.variant_id,inbound_p.variant_id)
+			) i ON i.variant_id=p.variant_id AND i.location_id=l.id
+			WHERE l.location_type IN('Warehouse','Branch') AND l.is_active=1";
+		$stock_args = array( $locations, $products, $transactions, $products, $reservations, $products, $transfers, $products );
+		$stock_sql .= $this->append_scope_filter( 'l.id', $stock_args, $scope );
+		$stock_sql .= ' GROUP BY l.id,l.location_name,l.location_type ORDER BY l.location_type,l.location_name LIMIT 50';
+
+		$wpdb->last_error = '';
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed aggregate query fragments; table identifiers and assigned location IDs are bound by prepare().
+		$rows = Stockland_DB::read_results( $wpdb->prepare( $stock_sql, $stock_args ), ARRAY_A );
+		if ( '' !== (string) $wpdb->last_error ) {
+			return new WP_Error( 'agent_inventory_query_failed', 'The scoped inventory summary could not be loaded. Check ERP System Health before retrying.', array( 'status' => 500 ) );
+		}
+
+		$location_rows = array();
+		$totals = array(
+			'location_count'           => 0,
+			'active_catalog_sku_count' => 0,
+			'physical_units'           => 0.0,
+			'reserved_units'           => 0.0,
+			'available_units'          => 0.0,
+			'inbound_units'            => 0.0,
+			'over_reserved_sku_count'  => 0,
+		);
+		$catalog_count_initialized = false;
+		foreach ( (array) $rows as $row ) {
+			$location = array(
+				'location_id'              => absint( $row['location_id'] ),
+				'location_name'            => (string) $row['location_name'],
+				'location_type'            => (string) $row['location_type'],
+				'active_catalog_sku_count' => absint( $row['active_catalog_sku_count'] ),
+				'physical_units'           => (float) $row['physical_units'],
+				'reserved_units'           => (float) $row['reserved_units'],
+				'available_units'          => (float) $row['available_units'],
+				'inbound_units'            => (float) $row['inbound_units'],
+				'over_reserved_sku_count'  => absint( $row['over_reserved_sku_count'] ),
+			);
+			$location_rows[] = $location;
+			if ( ! $catalog_count_initialized ) {
+				// Product Master is global: repeat the count per location for context,
+				// but include it only once in the top-level totals.
+				$totals['active_catalog_sku_count'] = $location['active_catalog_sku_count'];
+				$catalog_count_initialized = true;
+			} elseif ( $totals['active_catalog_sku_count'] !== $location['active_catalog_sku_count'] ) {
+				return new WP_Error( 'agent_inventory_catalog_inconsistent', 'The global Product Master count was inconsistent across assigned locations.', array( 'status' => 503 ) );
+			}
+			foreach ( array( 'physical_units', 'reserved_units', 'available_units', 'inbound_units', 'over_reserved_sku_count' ) as $key ) {
+				$totals[ $key ] += $location[ $key ];
+			}
+		}
+		$totals['location_count'] = count( $location_rows );
+
+		return rest_ensure_response(
+			array(
+				'agent_contract' => array(
+					'version' => 1,
+					'mode'    => 'READ_ONLY_AGGREGATES',
+					'source'  => 'ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT',
+				),
+				'locations'    => $location_rows,
+				'totals'       => $totals,
+				'source'       => 'ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT',
+				'generated_at' => current_time( 'c' ),
 			)
 		);
 	}

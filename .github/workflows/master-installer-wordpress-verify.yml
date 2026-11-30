@@ -9,6 +9,12 @@ on:
       - 'tools/stockland-pos-folder-agent/**'
       - 'STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip*'
       - 'docs/engineering/**'
+      - 'infra/stockland-intelligent-layer/**'
+      - 'ci/qa/test_document_intake_contract.py'
+      - 'ci/qa/test_agent_platform_room_contract.py'
+      - '.github/workflows/stockland-intelligent-layer.yml'
+      - '.github/workflows/stockland-agent-bridge-disposable-e2e.yml'
+      - '.github/workflows/master-installer-security-gates.yml'
       - '.github/workflows/master-installer-wordpress-verify.yml'
   pull_request:
     branches: ['delivery/stockland-full-erp-completion-2026-11-11']
@@ -18,6 +24,12 @@ on:
       - 'tools/stockland-pos-folder-agent/**'
       - 'STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip*'
       - 'docs/engineering/**'
+      - 'infra/stockland-intelligent-layer/**'
+      - 'ci/qa/test_document_intake_contract.py'
+      - 'ci/qa/test_agent_platform_room_contract.py'
+      - '.github/workflows/stockland-intelligent-layer.yml'
+      - '.github/workflows/stockland-agent-bridge-disposable-e2e.yml'
+      - '.github/workflows/master-installer-security-gates.yml'
       - '.github/workflows/master-installer-wordpress-verify.yml'
   workflow_dispatch:
 
@@ -119,6 +131,7 @@ jobs:
           bash -n scripts/release/verify_master_installer.sh scripts/release/backup_restore_check.sh scripts/release/e2e/run_all.sh scripts/release/tests/backup_restore_guard_test.sh
           bash scripts/release/tests/backup_restore_guard_test.sh
           python3 -m py_compile scripts/release/build_master_installer.py
+          python3 scripts/release/tests/intelligent_layer_package_contract.py
           python3 scripts/release/tests/compare_snapshots_test.py
           node --check scripts/release/ui/ui_smoke.js
           node --check scripts/release/ui/admin_launcher_smoke.js
@@ -148,19 +161,34 @@ jobs:
           print("PASS installer manifest is bound to exact checkout", checkout)
           PY
           python3 - <<'PY'
-          import hashlib, os, zipfile
-          z = zipfile.ZipFile("STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip")
-          root = "src/stockland-erp-app"
-          tree = {}
-          for d, _, fs in os.walk(root):
-              for f in fs:
-                  p = os.path.join(d, f)
-                  tree["stockland-erp-app/" + os.path.relpath(p, root).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
-          zipped = {n: hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if not n.endswith("/")}
-          missing = sorted(set(tree) - set(zipped)); extra = sorted(set(zipped) - set(tree))
-          changed = sorted(n for n in tree if n in zipped and tree[n] != zipped[n])
-          assert not (missing or extra or changed), (missing, extra, changed)
-          print("PASS ZIP holds exactly the", len(tree), "source files with identical SHA-256")
+          import hashlib, importlib.util, zipfile
+          spec = importlib.util.spec_from_file_location(
+              "stockland_installer_builder", "scripts/release/build_master_installer.py"
+          )
+          builder = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(builder)
+          expected = builder.collect()
+          expected_zip = {
+              "stockland-erp-app/" + name: hashlib.sha256(data).hexdigest()
+              for name, data in expected.items()
+          }
+          with zipfile.ZipFile("STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip") as archive:
+              assert archive.testzip() is None, "Installer ZIP CRC failed"
+              actual_zip = {
+                  name: hashlib.sha256(archive.read(name)).hexdigest()
+                  for name in archive.namelist() if not name.endswith("/")
+              }
+          assert actual_zip == expected_zip, (
+              sorted(set(expected_zip) - set(actual_zip)),
+              sorted(set(actual_zip) - set(expected_zip)),
+              sorted(name for name in expected_zip if actual_zip.get(name) != expected_zip[name]),
+          )
+          worker_entries = [name for name in actual_zip if "/resources/intelligent-layer/worker/" in name]
+          assert worker_entries, "Worker source was not embedded in the one-pack installer"
+          print(
+              "PASS one-pack ZIP holds", len(actual_zip),
+              "exact plugin + intelligent-layer files; Worker bundle files:", len(worker_entries)
+          )
           PY
 
       - name: Install WP-CLI and WordPress
@@ -370,17 +398,17 @@ jobs:
           ./tools/stockland-pos-folder-agent/tests/Test-StocklandPosFolderAgent.ps1
 
 
-  publish-reviewed-one-pack-artifact:
-    name: Publish canonical one-pack installer and GitHub Release
+
+  build-pr-maintenance-artifact:
+    name: Build exact-head 16.2.18 maintenance installer (Actions artifact only)
     needs: [verify, folder-agent-contract]
-    if: success() && github.event_name == 'push'
+    if: success() && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
-      actions: write
-      contents: write
+      contents: read
     steps:
-      - name: Check out the exact source
+      - name: Check out exact PR merge source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
@@ -390,230 +418,81 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Rebuild the installer from the exact verified source
+      - name: Build integrated 16.2.18 installer from exact source
+        shell: bash
         run: |
           set -euo pipefail
           python3 scripts/release/build_master_installer.py --update-manifest --out-dir "$PWD"
-
-      - name: Re-verify the exact installer checksum
-        run: |
-          set -euo pipefail
           sha256sum -c STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256
           test -s STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip
 
-      - name: Verify archive CRC, manifest, every inner file hash and write exact build receipt
+      - name: Verify exact source, original reference separation, embedded technology and manifest
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, zipfile
-          archive = "STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip"
-          expected_source = os.environ["GITHUB_SHA"].lower()
-          with zipfile.ZipFile(archive) as z:
-              assert z.testzip() is None, "ZIP CRC verification failed"
-              root = "stockland-erp-app/"
-              manifest = json.loads(z.read(root + "RELEASE_MANIFEST.json"))
-              recorded = manifest.get("source_lineage", {}).get("canonical_source_commit", "").lower()
-              assert recorded == expected_source, f"manifest source {recorded} != exact source {expected_source}"
-              inventory = manifest["file_inventory"]["files"]
-              expected = {entry["path"]: entry for entry in inventory}
-              names = {name[len(root):] for name in z.namelist() if name.startswith(root) and not name.endswith("/") and name != root + "RELEASE_MANIFEST.json"}
-              assert names == set(expected), "ZIP file list differs from embedded manifest"
-              for name, entry in expected.items():
-                  payload = z.read(root + name)
-                  assert len(payload) == int(entry["bytes"]), f"size mismatch: {name}"
-                  assert hashlib.sha256(payload).hexdigest() == entry["sha256"], f"hash mismatch: {name}"
-              assert manifest["application"]["version"] == "16.2.18"
-              print(f"PASS exact source {expected_source}; {len(expected)} inner files; ZIP CRC and all SHA-256 verified")
+          import hashlib, importlib.util, json, os, subprocess, zipfile
+          archive_path = "STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip"
+          source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          manifest = json.load(open("src/stockland-erp-app/RELEASE_MANIFEST.json", encoding="utf-8"))
+          assert manifest["application"]["version"] == "16.2.18"
+          assert manifest["source_lineage"]["canonical_source_commit"] == source
+          spec = importlib.util.spec_from_file_location("builder", "scripts/release/build_master_installer.py")
+          builder = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(builder)
+          expected = builder.collect()
+          with zipfile.ZipFile(archive_path) as archive:
+              assert archive.testzip() is None
+              members = {n for n in archive.namelist() if not n.endswith("/")}
+              expected_members = {"stockland-erp-app/" + n for n in expected}
+              assert members == expected_members, (members - expected_members, expected_members - members)
+              for name, payload in expected.items():
+                  data = archive.read("stockland-erp-app/" + name)
+                  assert len(data) == len(payload)
+                  assert hashlib.sha256(data).hexdigest() == hashlib.sha256(payload).hexdigest(), name
+              required = (
+                  "stockland-erp-app/resources/intelligent-layer/worker/README.md",
+                  "stockland-erp-app/resources/intelligent-layer/worker/wrangler.jsonc",
+                  "stockland-erp-app/resources/intelligent-layer/worker/src/index.js",
+                  "stockland-erp-app/resources/intelligent-layer/worker/src/workflow.js",
+                  "stockland-erp-app/resources/intelligent-layer/worker/migrations/0003_inventory_summary_read.sql",
+                  "stockland-erp-app/includes/rest/class-rest-app.php",
+                  "stockland-erp-app/assets/app.js",
+              )
+              assert all(name in members for name in required)
+              config = json.loads(archive.read(required[1]))
+              assert config["workers_dev"] is False and config["preview_urls"] is False
+              assert all(item["database_id"] == "00000000-0000-0000-0000-000000000000" for item in config["d1_databases"])
+          digest = hashlib.sha256(open(archive_path, "rb").read()).hexdigest()
+          receipt = [
+              "Stockland ERP 16.2.18 integrated maintenance installer build",
+              "Build type: Draft pull-request Actions artifact only; not a formal GitHub Release.",
+              "Application version: 16.2.18",
+              "Exact source checkout: " + source,
+              "Pull request: " + os.environ.get("PR_NUMBER", "unknown"),
+              "PR branch head: " + os.environ.get("PR_HEAD_SHA", "unknown"),
+              "Installer SHA-256: " + digest,
+              "Installer bytes: " + str(os.path.getsize(archive_path)),
+              "ZIP CRC: PASS",
+              "Embedded plugin + Worker/Workflow source manifest/hash check: PASS",
+              "Original Owner-verified artifact 14764621822 / SHA-256 54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601 remains a separate immutable reference.",
+              "Cloudflare D1, Workflows, secrets and deployment are not provisioned by this package build.",
+              "No production installation, database mutation, activation or deployment was performed.",
+          ]
+          open("STOCKLAND_ERP_16.2.18_MAINTENANCE_BUILD_RECEIPT.txt", "w", encoding="utf-8").write("\n".join(receipt) + "\n")
+          print("PASS exact source", source, "installer SHA-256", digest)
           PY
-          {
-            echo "Stockland ERP 16.2.18 one-pack installer build receipt"
-            echo "Repository: $GITHUB_REPOSITORY"
-            echo "Source commit: $GITHUB_SHA"
-            echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "Run attempt: $GITHUB_RUN_ATTEMPT"
-            echo "Installer SHA-256: $(sha256sum STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip | awk '{print $1}')"
-            echo "Installer bytes: $(stat -c '%s' STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip)"
-            echo "ZIP CRC: PASS"
-            echo "Embedded manifest + per-file hashes: PASS"
-          } > STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
-      - name: Upload the one-pack installer and release evidence
+      - name: Upload draft maintenance installer artifact (no Release/tag/deployment)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stockland-erp-16.2.18-one-pack-installer
+          name: stockland-erp-16.2.18-maintenance-installer-pr-${{ github.event.pull_request.number }}-${{ github.sha }}
           path: |
             STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip
             STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256
-            STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt
-            docs/engineering/STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md
+            STOCKLAND_ERP_16.2.18_MAINTENANCE_BUILD_RECEIPT.txt
           if-no-files-found: error
           retention-days: 30
-
-      - name: Require exact-HEAD security and supply-chain gates before GitHub Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SECURITY_BRANCH: delivery/stockland-full-erp-completion-2026-11-11
-        run: |
-          set -euo pipefail
-
-          expected_sha="$GITHUB_SHA"
-          branch_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
-          if [[ "$branch_head" != "$expected_sha" ]]; then
-            echo "Canonical branch moved: expected $expected_sha, found $branch_head" >&2
-            exit 1
-          fi
-
-          fetch_gate_run() {
-            local workflow_file="$1"
-            local runs
-            runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow_file}/runs?head_sha=${expected_sha}&per_page=100")"
-            jq -c --arg sha "$expected_sha" --arg branch "$SECURITY_BRANCH" '
-              [.workflow_runs[]
-                | select(.head_sha == $sha
-                  and .head_branch == $branch
-                  and (.event == "push" or .event == "workflow_dispatch"))]
-              | sort_by(.created_at)
-              | last // empty
-            ' <<< "$runs"
-          }
-
-          security_run=""
-          supply_chain_run=""
-          security_dispatched="false"
-          deadline=$((SECONDS + 3300))
-          while (( SECONDS < deadline )); do
-            security_run="$(fetch_gate_run master-installer-security-gates.yml)"
-            supply_chain_run="$(fetch_gate_run supply-chain-gates.yml)"
-
-            if [[ -z "$security_run" || "$security_run" == "null" ]]; then
-              if [[ "$security_dispatched" == "false" ]]; then
-                echo "Waiting briefly for push-triggered exact-HEAD security workflow registration."
-                # Triggered by this commit's workflow-path change; allow GitHub to register it.
-                sleep 20
-                security_run="$(fetch_gate_run master-installer-security-gates.yml)"
-                if [[ -z "$security_run" || "$security_run" == "null" ]]; then
-                  echo "Dispatching security/runtime workflow at the unchanged canonical branch head."
-                  current_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
-                  test "$current_head" = "$expected_sha"
-                  gh workflow run master-installer-security-gates.yml --ref "$SECURITY_BRANCH"
-                  security_dispatched="true"
-                fi
-              fi
-            fi
-
-            security_ok="false"
-            supply_chain_ok="false"
-
-            if [[ -n "$security_run" && "$security_run" != "null" ]]; then
-              security_status="$(jq -r '.status' <<< "$security_run")"
-              security_conclusion="$(jq -r '.conclusion // ""' <<< "$security_run")"
-              security_run_id="$(jq -r '.id' <<< "$security_run")"
-              echo "Exact-HEAD security/runtime run $security_run_id: status=$security_status conclusion=$security_conclusion"
-              if [[ "$security_status" == "completed" ]]; then
-                if [[ "$security_conclusion" != "success" ]]; then
-                  echo "Exact-HEAD security/runtime gate failed; refusing release." >&2
-                  exit 1
-                fi
-                security_ok="true"
-              fi
-            else
-              echo "Exact-HEAD security/runtime run is not registered yet."
-            fi
-
-            if [[ -n "$supply_chain_run" && "$supply_chain_run" != "null" ]]; then
-              supply_status="$(jq -r '.status' <<< "$supply_chain_run")"
-              supply_conclusion="$(jq -r '.conclusion // ""' <<< "$supply_chain_run")"
-              supply_run_id="$(jq -r '.id' <<< "$supply_chain_run")"
-              echo "Exact-HEAD supply-chain run $supply_run_id: status=$supply_status conclusion=$supply_conclusion"
-              if [[ "$supply_status" == "completed" ]]; then
-                if [[ "$supply_conclusion" != "success" ]]; then
-                  echo "Exact-HEAD supply-chain gate failed; refusing release." >&2
-                  exit 1
-                fi
-                supply_chain_ok="true"
-              fi
-            else
-              echo "Exact-HEAD supply-chain run is not registered yet."
-            fi
-
-            if [[ "$security_ok" == "true" && "$supply_chain_ok" == "true" ]]; then
-              break
-            fi
-            sleep 30
-          done
-
-          if [[ "$security_ok" != "true" || "$supply_chain_ok" != "true" ]]; then
-            echo "Timed out waiting for exact-HEAD security and supply-chain PASS; no GitHub Release created." >&2
-            exit 1
-          fi
-
-          branch_head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${SECURITY_BRANCH}" --jq '.object.sha')"
-          if [[ "$branch_head" != "$expected_sha" ]]; then
-            echo "Canonical branch moved during verification; refusing release." >&2
-            exit 1
-          fi
-
-          security_run_id="$(jq -r '.id' <<< "$security_run")"
-          security_run_url="$(jq -r '.html_url' <<< "$security_run")"
-          supply_run_id="$(jq -r '.id' <<< "$supply_chain_run")"
-          supply_run_url="$(jq -r '.html_url' <<< "$supply_chain_run")"
-          installer_sha="$(sha256sum STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip | awk '{print $1}')"
-          tag="stockland-erp-16.2.18-build-${expected_sha:0:12}"
-          title="Stockland ERP 16.2.18 — canonical installer build ${expected_sha:0:12}"
-
-          cat > "$RUNNER_TEMP/stockland-release-notes.md" <<NOTES
-          # Stockland ERP 16.2.18 — canonical one-pack installer
-
-          This GitHub Release publishes the one-pack WordPress installer built from the exact canonical delivery commit below. The application version remains 16.2.18; the tag identifies this specific verified package build.
-
-          - Repository: ${GITHUB_REPOSITORY}
-          - Canonical branch: ${SECURITY_BRANCH}
-          - Exact source commit: ${expected_sha}
-          - Installer SHA-256: ${installer_sha}
-          - Installer verification, database matrix, browser/business E2E and backup/restore: [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
-          - Exact-HEAD security/runtime gates: [workflow run](${security_run_url})
-          - Exact-HEAD repository secret scan and SBOM gate: [workflow run](${supply_run_url})
-
-          The attached checksum and release receipt identify the published ZIP. This release publication does not perform a production installation, migration, activation or deployment.
-          NOTES
-
-          if gh release view "$tag" --json tagName,targetCommitish,url,isDraft,isPrerelease,assets > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
-            existing_target="$(jq -r '.targetCommitish' "$RUNNER_TEMP/existing-release.json")"
-            if [[ "$existing_target" != "$expected_sha" ]]; then
-              echo "Existing release tag $tag points to $existing_target, not $expected_sha." >&2
-              exit 1
-            fi
-            for asset in \
-              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
-              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
-              STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
-              STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md; do
-              jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/existing-release.json" >/dev/null
-            done
-            echo "Existing exact-source GitHub Release verified; leaving its assets unchanged."
-          else
-            gh release create "$tag" \
-              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
-              STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
-              STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
-              docs/engineering/STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md \
-              --target "$expected_sha" \
-              --title "$title" \
-              --notes-file "$RUNNER_TEMP/stockland-release-notes.md"
-          fi
-
-          gh release view "$tag" --json tagName,targetCommitish,url,isDraft,isPrerelease,assets > "$RUNNER_TEMP/stockland-release-verified.json"
-          test "$(jq -r '.tagName' "$RUNNER_TEMP/stockland-release-verified.json")" = "$tag"
-          test "$(jq -r '.targetCommitish' "$RUNNER_TEMP/stockland-release-verified.json")" = "$expected_sha"
-          test "$(jq -r '.isDraft' "$RUNNER_TEMP/stockland-release-verified.json")" = "false"
-          test "$(jq -r '.isPrerelease' "$RUNNER_TEMP/stockland-release-verified.json")" = "false"
-          for asset in \
-            STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip \
-            STOCKLAND_ERP_16.2.18_MASTER_WORDPRESS_INSTALLER.zip.sha256 \
-            STOCKLAND_ERP_16.2.18_RELEASE_RECEIPT.txt \
-            STOCKLAND_ERP_16.2.18_MASTER_INSTALLER_EVIDENCE_2026-11-11.md; do
-            jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/stockland-release-verified.json" >/dev/null
-          done
-          echo "FORMAL GITHUB RELEASE VERIFIED: $(jq -r '.url' "$RUNNER_TEMP/stockland-release-verified.json")"
