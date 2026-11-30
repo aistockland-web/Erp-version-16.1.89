@@ -386,6 +386,15 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			)
 		);
 		register_rest_route(
+			'stockland/v16',
+			'/agent/inventory-insights',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'agent_inventory_insights' ),
+				'permission_callback' => array( $this, 'can_use_agent_bridge' ),
+			)
+		);
+		register_rest_route(
 			self::NAMESPACE_V1,
 			'/app/operations/daily',
 			array(
@@ -2825,6 +2834,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			),
 			'capabilities' => array(
 				array( 'id' => 'erp.retail.insights.read', 'name' => 'Read retail aggregate insights', 'status' => 'AVAILABLE', 'assignable' => true, 'mode' => 'READ_ONLY', 'data_scope' => 'Existing ERP profile and assigned branch/location scope', 'description' => 'Uses the existing aggregate-only agent insights route; no individual sales or personal records.' ),
+				array( 'id' => 'erp.inventory.summary.read', 'name' => 'Read inventory availability summary', 'status' => 'AVAILABLE', 'assignable' => true, 'mode' => 'READ_ONLY', 'data_scope' => 'Existing ERP profile and assigned branch/location scope', 'description' => 'Returns per-location totals for physical, reserved, available and in-transit units; no SKU or person-level rows.' ),
 				array( 'id' => 'erp.inventory.read', 'name' => 'Read inventory and WMS data', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires a purpose-built scoped ERP query contract and tests.' ),
 				array( 'id' => 'erp.products.read', 'name' => 'Read Product Master data', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires a purpose-built scoped ERP query contract and tests.' ),
 				array( 'id' => 'erp.finance.read', 'name' => 'Read finance summaries', 'status' => 'PLANNED_NOT_CONNECTED', 'assignable' => false, 'mode' => 'READ_ONLY', 'data_scope' => 'Not connected', 'description' => 'Requires finance-specific privacy and scope tests.' ),
@@ -2833,6 +2843,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			),
 			'tools' => array(
 				array( 'id' => 'tool.erp.retail.insights.read', 'capability_id' => 'erp.retail.insights.read', 'name' => 'ERP Retail Insights', 'status' => 'AVAILABLE', 'method' => 'GET', 'side_effects' => 'NONE' ),
+				array( 'id' => 'tool.erp.inventory.summary.read', 'capability_id' => 'erp.inventory.summary.read', 'name' => 'ERP Inventory Summary', 'status' => 'AVAILABLE', 'method' => 'GET', 'side_effects' => 'NONE' ),
 				array( 'id' => 'tool.erp.generic_sql', 'name' => 'Generic SQL or CRUD', 'status' => 'PROHIBITED', 'assignable' => false ),
 				array( 'id' => 'tool.erp.business_posting', 'name' => 'Business transaction posting', 'status' => 'PROHIBITED', 'assignable' => false ),
 			),
@@ -2910,16 +2921,17 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		}
 		$audience_roles = array_values( array_unique( $audience_roles ) );
 
-		if ( ! is_array( $payload['capabilities'] ) || count( $payload['capabilities'] ) > 1 ) {
-			return new WP_Error( 'agent_config_capabilities_invalid', 'Only the single available read-only capability may be assigned in this release.', array( 'status' => 422 ) );
+		if ( ! is_array( $payload['capabilities'] ) || count( $payload['capabilities'] ) > 2 ) {
+			return new WP_Error( 'agent_config_capabilities_invalid', 'Only connected read-only capabilities may be assigned in this release.', array( 'status' => 422 ) );
 		}
+		$allowed_capabilities = array( 'erp.retail.insights.read', 'erp.inventory.summary.read' );
 		$capabilities = array();
 		foreach ( $payload['capabilities'] as $capability_value ) {
 			if ( ! is_string( $capability_value ) ) {
 				return new WP_Error( 'agent_config_capability_not_available', 'That capability is not connected or assignable.', array( 'status' => 422 ) );
 			}
 			$capability = trim( $capability_value );
-			if ( 'erp.retail.insights.read' !== $capability ) {
+			if ( ! in_array( $capability, $allowed_capabilities, true ) ) {
 				return new WP_Error( 'agent_config_capability_not_available', 'That capability is not connected or assignable.', array( 'status' => 422 ) );
 			}
 			$capabilities[] = $capability;
@@ -3071,8 +3083,8 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( null === $agent ) {
 			return new WP_Error( 'agent_evaluation_not_found', 'The saved agent profile was not found.', array( 'status' => 404 ) );
 		}
-		$allowed_capabilities = array( 'erp.retail.insights.read' );
-		$capabilities_valid = isset( $agent['capabilities'] ) && is_array( $agent['capabilities'] ) && count( $agent['capabilities'] ) <= 1;
+		$allowed_capabilities = array( 'erp.retail.insights.read', 'erp.inventory.summary.read' );
+		$capabilities_valid = isset( $agent['capabilities'] ) && is_array( $agent['capabilities'] ) && count( $agent['capabilities'] ) <= 2;
 		if ( $capabilities_valid ) {
 			foreach ( $agent['capabilities'] as $capability ) {
 				if ( ! is_string( $capability ) || ! in_array( $capability, $allowed_capabilities, true ) ) {
@@ -3620,6 +3632,113 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		$data['generated_at'] = current_time( 'c' );
 
 		return rest_ensure_response( $data );
+	}
+
+
+	/**
+	 * Returns assigned-location inventory aggregates for a signed read-only agent.
+	 *
+	 * The query is deliberately fixed and projects no SKU, product, transfer or person rows.
+	 * It reads the authoritative stock ledger, active reservations and in-transit quantities.
+	 *
+	 * @param WP_REST_Request $request Signed service-account request.
+	 * @return WP_REST_Response|WP_Error Location-scoped inventory aggregates or an error.
+	 */
+	public function agent_inventory_insights( WP_REST_Request $request ) {
+		global $wpdb;
+		$scope = $this->scope_locations();
+		if ( false === $scope ) {
+			return new WP_Error( 'location_scope_unavailable', 'A valid Stockland location scope is required for inventory analytics.', array( 'status' => 403 ) );
+		}
+
+		$products     = Stockland_DB::table( 'products' );
+		$locations    = Stockland_DB::table( 'locations' );
+		$transactions = Stockland_DB::table( 'transactions' );
+		$reservations = Stockland_DB::table( 'reservations' );
+		$transfers    = Stockland_DB::table( 'transfers' );
+
+		$stock_sql = "SELECT l.id location_id,l.location_name,l.location_type,
+			COUNT(DISTINCT p.variant_id) active_catalog_sku_count,
+			COALESCE(SUM(COALESCE(b.physical_stock,0)),0) physical_units,
+			COALESCE(SUM(COALESCE(a.reserved_stock,0)),0) reserved_units,
+			COALESCE(SUM(GREATEST(0,COALESCE(b.physical_stock,0)-COALESCE(a.reserved_stock,0))),0) available_units,
+			COALESCE(SUM(COALESCE(i.inbound_stock,0)),0) inbound_units,
+			COALESCE(SUM(CASE WHEN COALESCE(a.reserved_stock,0)>COALESCE(b.physical_stock,0) THEN 1 ELSE 0 END),0) over_reserved_sku_count
+			FROM %i l
+			LEFT JOIN %i p ON p.is_active=1 AND p.product_type<>'STYLE'
+			LEFT JOIN (
+				SELECT t.location_id,COALESCE(t.variant_id,legacy_p.variant_id) variant_id,SUM(t.quantity_signed) physical_stock
+				FROM %i t LEFT JOIN %i legacy_p ON t.variant_id IS NULL AND legacy_p.sku=t.sku
+				WHERE COALESCE(t.variant_id,legacy_p.variant_id) IS NOT NULL
+				GROUP BY t.location_id,COALESCE(t.variant_id,legacy_p.variant_id)
+			) b ON b.variant_id=p.variant_id AND b.location_id=l.id
+			LEFT JOIN (
+				SELECT r.location_id,COALESCE(r.variant_id,legacy_r.variant_id) variant_id,SUM(r.quantity_reserved) reserved_stock
+				FROM %i r LEFT JOIN %i legacy_r ON r.variant_id IS NULL AND legacy_r.sku=r.sku
+				WHERE r.status='Active' AND COALESCE(r.variant_id,legacy_r.variant_id) IS NOT NULL
+				GROUP BY r.location_id,COALESCE(r.variant_id,legacy_r.variant_id)
+			) a ON a.variant_id=p.variant_id AND a.location_id=l.id
+			LEFT JOIN (
+				SELECT t.to_location_id location_id,COALESCE(t.variant_id,inbound_p.variant_id) variant_id,
+					SUM(GREATEST(0,COALESCE(t.dispatched_qty,0)-COALESCE(t.received_qty,0))) inbound_stock
+				FROM %i t LEFT JOIN %i inbound_p ON t.variant_id IS NULL AND inbound_p.sku=t.sku
+				WHERE t.status='In Transit' AND COALESCE(t.variant_id,inbound_p.variant_id) IS NOT NULL
+				GROUP BY t.to_location_id,COALESCE(t.variant_id,inbound_p.variant_id)
+			) i ON i.variant_id=p.variant_id AND i.location_id=l.id
+			WHERE l.location_type IN('Warehouse','Branch') AND l.is_active=1";
+		$stock_args = array( $locations, $products, $transactions, $products, $reservations, $products, $transfers, $products );
+		$stock_sql .= $this->append_scope_filter( 'l.id', $stock_args, $scope );
+		$stock_sql .= ' GROUP BY l.id,l.location_name,l.location_type ORDER BY l.location_type,l.location_name LIMIT 50';
+
+		$wpdb->last_error = '';
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed aggregate query fragments; table identifiers and assigned location IDs are bound by prepare().
+		$rows = Stockland_DB::read_results( $wpdb->prepare( $stock_sql, $stock_args ), ARRAY_A );
+		if ( '' !== (string) $wpdb->last_error ) {
+			return new WP_Error( 'agent_inventory_query_failed', 'The scoped inventory summary could not be loaded. Check ERP System Health before retrying.', array( 'status' => 500 ) );
+		}
+
+		$location_rows = array();
+		$totals = array(
+			'location_count'          => 0,
+			'active_catalog_sku_count' => 0,
+			'physical_units'           => 0.0,
+			'reserved_units'           => 0.0,
+			'available_units'          => 0.0,
+			'inbound_units'            => 0.0,
+			'over_reserved_sku_count'  => 0,
+		);
+		foreach ( (array) $rows as $row ) {
+			$location = array(
+				'location_id'              => absint( $row['location_id'] ),
+				'location_name'            => (string) $row['location_name'],
+				'location_type'            => (string) $row['location_type'],
+				'active_catalog_sku_count' => absint( $row['active_catalog_sku_count'] ),
+				'physical_units'           => (float) $row['physical_units'],
+				'reserved_units'           => (float) $row['reserved_units'],
+				'available_units'          => (float) $row['available_units'],
+				'inbound_units'            => (float) $row['inbound_units'],
+				'over_reserved_sku_count'  => absint( $row['over_reserved_sku_count'] ),
+			);
+			$location_rows[] = $location;
+			foreach ( array( 'active_catalog_sku_count', 'physical_units', 'reserved_units', 'available_units', 'inbound_units', 'over_reserved_sku_count' ) as $key ) {
+				$totals[ $key ] += $location[ $key ];
+			}
+		}
+		$totals['location_count'] = count( $location_rows );
+
+		return rest_ensure_response(
+			array(
+				'agent_contract' => array(
+					'version' => 1,
+					'mode'    => 'READ_ONLY_AGGREGATES',
+					'source'  => 'ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT',
+				),
+				'locations'    => $location_rows,
+				'totals'       => $totals,
+				'source'       => 'ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT',
+				'generated_at' => current_time( 'c' ),
+			)
+		);
 	}
 
 	/**
