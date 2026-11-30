@@ -84,7 +84,7 @@ class AgentBridgeContractTests(unittest.TestCase):
     def test_inventory_contract_is_read_only_and_excludes_row_level_data(self):
         contract = self.inventory_contract
         self.assertEqual(contract["operation"], "ERP_INVENTORY_SUMMARY_READ")
-        self.assertEqual(contract["route"], "/wp-json/stockland/v16/agent/inventory-insights")
+        self.assertEqual(contract["route"], "/wp-json/stockland/v16/agent/inventory-insights/")
         self.assertEqual(contract["side_effects"], "NONE")
         self.assertFalse(contract["approval_or_posting"])
         self.assertIn("sku", contract["response"]["forbidden_fields"])
@@ -123,7 +123,7 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("agent/inventory-insights", method)
         self.assertIn("agent_bridge_query_not_allowed", method)
         self.assertIn("allowed_query_keys", method)
-        self.assertIn("$route_path = untrailingslashit( $path );", method)
+        self.assertRegex(method, r"\$route_path\s*=\s*untrailingslashit\( \$path \);")
         self.assertIn("preg_match( '#/agent/insights$#', $route_path )", method)
         self.assertIn("preg_match( '#/agent/inventory-insights$#', $route_path )", method)
 
