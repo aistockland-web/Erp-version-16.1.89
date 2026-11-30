@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - "audit/**"
+      - "infra/stockland-intelligent-technology-layer-2026-11-29"
     paths:
       - "src/stockland-erp-app/**"
       - "scripts/release/security/**"
+      - "ci/qa/agent_bridge_integration.php"
       - ".github/workflows/stockland-16-2-18-fail-closed-security.yml"
   pull_request:
     branches:

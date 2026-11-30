@@ -5,12 +5,15 @@ on:
     paths:
       - 'src/stockland-erp-app/**'
       - 'scripts/release/security/**'
+      - 'ci/qa/agent_bridge_integration.php'
       - 'scripts/release/e2e/**'
       - 'scripts/release/tests/**'
       - 'docs/engineering/**'
       - '.github/workflows/master-installer-security-gates.yml'
   push:
-    branches: ['delivery/**']
+    branches:
+      - 'delivery/**'
+      - 'infra/stockland-intelligent-technology-layer-2026-11-29'
     paths:
       - 'src/stockland-erp-app/**'
       - 'scripts/release/security/**'

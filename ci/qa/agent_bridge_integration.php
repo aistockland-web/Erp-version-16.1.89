@@ -222,6 +222,8 @@ $qa_sale_ids = array( 'QAAGENT0001', 'QAAGENT0002' );
 $qa_inventory_sku = '';
 $qa_inventory_reference_ids = array();
 $qa_inventory_requisition_id = '';
+$qa_application_password_user_id = 0;
+$qa_application_password_uuid = '';
 $nonce_prefix = 'stockland_agent_nonce_';
 $test_option_prefix = $nonce_prefix . 'qa_expired_';
 $secret = 'stockland-disposable-bridge-secret-32-characters';
@@ -551,6 +553,74 @@ try {
 	WP_CLI::log( 'PASS valid HMAC, expiry, missing/invalid signature, replay, dedicated capability, active profile, location scope and aggregate-only response.' );
 	WP_CLI::log( 'PASS bounded WordPress wp_options nonce cleanup (100 expired entries per request).' );
 	WP_CLI::log( 'PASS PHP/Worker retail and inventory canonical HMAC test vectors.' );
+
+	$qa_http_base_url = trim( (string) getenv( 'STOCKLAND_QA_HTTP_BASE_URL' ) );
+	if ( '' !== $qa_http_base_url ) {
+		$http_parts = wp_parse_url( $qa_http_base_url );
+		stockland_agent_bridge_qa_assert(
+			is_array( $http_parts )
+				&& 'http' === ( $http_parts['scheme'] ?? '' )
+				&& '127.0.0.1' === ( $http_parts['host'] ?? '' )
+				&& 8080 === (int) ( $http_parts['port'] ?? 0 )
+				&& empty( $http_parts['user'] )
+				&& empty( $http_parts['pass'] )
+				&& empty( $http_parts['query'] )
+				&& empty( $http_parts['fragment'] ),
+			'Application Password HTTP QA must target only the local disposable WordPress server.'
+		);
+		stockland_agent_bridge_qa_assert(
+			function_exists( 'wp_is_application_passwords_supported' )
+				&& wp_is_application_passwords_supported()
+				&& class_exists( 'WP_Application_Passwords' ),
+			'WordPress Application Passwords are not supported in the configured disposable local environment.'
+		);
+		$application_password_result = WP_Application_Passwords::create_new_application_password(
+			$service_user,
+			array( 'name' => 'Stockland disposable bridge integration' )
+		);
+		stockland_agent_bridge_qa_assert(
+			is_array( $application_password_result )
+				&& isset( $application_password_result[0], $application_password_result[1]['uuid'] ),
+			'WordPress did not create a disposable Application Password for the scoped service account.'
+		);
+		$qa_application_password_user_id = $service_user;
+		$qa_application_password_uuid   = (string) $application_password_result[1]['uuid'];
+		$service_user_data               = get_userdata( $service_user );
+		stockland_agent_bridge_qa_assert( $service_user_data instanceof WP_User, 'The disposable bridge service account could not be loaded.' );
+
+		$http_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $inventory_path );
+		$http_headers['Authorization'] = 'Basic ' . base64_encode( $service_user_data->user_login . ':' . $application_password_result[0] );
+		$http_headers['Accept']        = 'application/json';
+		$http_response = wp_remote_get(
+			untrailingslashit( $qa_http_base_url ) . $inventory_path,
+			array(
+				'timeout'     => 20,
+				'redirection' => 0,
+				'headers'     => $http_headers,
+			)
+		);
+		stockland_agent_bridge_qa_assert(
+			! is_wp_error( $http_response ),
+			'WordPress Application Password HTTP request failed: ' . ( is_wp_error( $http_response ) ? $http_response->get_error_message() : '' )
+		);
+		stockland_agent_bridge_qa_assert(
+			200 === (int) wp_remote_retrieve_response_code( $http_response ),
+			'Application Password Basic authentication did not authorize the signed read-only inventory route (HTTP ' . (int) wp_remote_retrieve_response_code( $http_response ) . ').'
+		);
+		$http_body = json_decode( wp_remote_retrieve_body( $http_response ), true );
+		stockland_agent_bridge_qa_assert( is_array( $http_body ), 'The HTTP Application Password response was not valid JSON.' );
+		$http_location_ids = array_map(
+			static function ( $row ) {
+				return (int) ( $row['location_id'] ?? 0 );
+			},
+			(array) ( $http_body['locations'] ?? array() )
+		);
+		stockland_agent_bridge_qa_assert( array( $branch_one ) === $http_location_ids, 'The HTTP Application Password response escaped the service account location scope.' );
+		stockland_agent_bridge_qa_assert_no_private_keys( $http_body );
+		WP_CLI::log( 'PASS WordPress Application Password HTTP Basic authentication, signed HMAC, branch scope and aggregate-only response.' );
+	} else {
+		WP_CLI::log( 'NOT RUN WordPress Application Password HTTP path: STOCKLAND_QA_HTTP_BASE_URL was not supplied.' );
+	}
 } finally {
 	foreach ( $qa_inventory_reference_ids as $reference_id ) {
 		$wpdb->delete( $transaction_table, array( 'reference_type' => 'UPGRADE_FIXTURE', 'reference_id' => $reference_id ), array( '%s', '%s' ) );
@@ -566,6 +636,9 @@ try {
 	foreach ( $qa_user_ids as $qa_user_id ) {
 		$wpdb->delete( $profile_table, array( 'wp_user_id' => (int) $qa_user_id ), array( '%d' ) );
 		$wpdb->delete( $user_scope_table, array( 'wp_user_id' => (int) $qa_user_id ), array( '%d' ) );
+	}
+	if ( $qa_application_password_user_id > 0 && '' !== $qa_application_password_uuid && class_exists( 'WP_Application_Passwords' ) ) {
+		WP_Application_Passwords::delete_application_password( $qa_application_password_user_id, $qa_application_password_uuid );
 	}
 	if ( ! empty( $qa_user_ids ) ) {
 		require_once ABSPATH . 'wp-admin/includes/user.php';
