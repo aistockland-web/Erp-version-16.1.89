@@ -83,6 +83,7 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
         self.assertIn("api16('/app/agent-platform/agents'", self.app)
         self.assertIn("api16('/app/agent-platform/evaluate'", self.app)
         self.assertIn("Inventory aggregate summary", self.app)
+        self.assertIn("retail insights and branch-scoped inventory summary read capabilities are assignable", self.app)
 
     def test_no_provider_secret_fields_or_activation_control_are_exposed(self):
         self.assertIn("Model provider preference", self.app)
