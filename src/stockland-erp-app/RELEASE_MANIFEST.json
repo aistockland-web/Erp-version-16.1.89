@@ -25,7 +25,7 @@
     },
     "source_patch_sha256": "8c13190bb838a39b2d74f69a372d44c73d1f560616642ce1a36ecf27d7edcdde",
     "fresh_install_ddl_patch_sha256": "104b9b28bb20105dc282b11c17982633c5ff5b8e1d34a299f1adc29bec608fbc",
-    "canonical_source_commit": "7aee55c6062f72f0f2ea1d4a3416baf2cbcae271",
+    "canonical_source_commit": "c32f2b973fe3a33688bb15acdf0c90300c5992a1",
     "github_release_id": null,
     "provenance_note": "The canonical editable source is maintained in the repository. canonical_source_commit records the exact Git checkout used for this build (the pull-request merge commit in PR verification). The one-pack installer is deterministically generated from that checkout; CI records the workflow run, artifact ID and independently verifiable SHA-256. A GitHub Release/tag is not claimed unless a release ID is separately recorded."
   },
@@ -81,7 +81,7 @@
       {
         "path": "SBOM.spdx.json",
         "bytes": 70338,
-        "sha256": "022616e5dd1c390497a0c98bf6daad8d8c30b24621ed0163047ce8ee0552c2b1"
+        "sha256": "d39749d7ad12d159fdc307d109dd08f90eb2b305b3638a920a92079fd8e0926a"
       },
       {
         "path": "assets/admin-setup.js",
@@ -96,7 +96,7 @@
       {
         "path": "assets/app.js",
         "bytes": 618771,
-        "sha256": "805ccad6e43d473005adea85ccb97ba10104460a4df8f32ed465abd5909f50e0"
+        "sha256": "a61b1a7e737d46ce94fc6e909de90c7d0510dd49fa828742dca5594e4a510971"
       },
       {
         "path": "assets/app.min.css",
