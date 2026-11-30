@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static contract checks for the additive, read-only Stockland agent bridge."""
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -12,6 +13,7 @@ SECURITY_SOURCE = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "secu
 IMPORT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-import-v16.php"
 RECEIPT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-receipts.php"
 ACCOUNTING_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-accounting.php"
+INVENTORY_CONTRACT = ROOT / "infra" / "stockland-intelligent-layer" / "contracts" / "inventory-summary-read.v1.json"
 
 
 class AgentBridgeContractTests(unittest.TestCase):
@@ -24,6 +26,7 @@ class AgentBridgeContractTests(unittest.TestCase):
         cls.imports = IMPORT_SOURCE.read_text(encoding="utf-8")
         cls.receipts = RECEIPT_SOURCE.read_text(encoding="utf-8")
         cls.accounting = ACCOUNTING_SOURCE.read_text(encoding="utf-8")
+        cls.inventory_contract = json.loads(INVENTORY_CONTRACT.read_text(encoding="utf-8"))
 
     def test_route_is_get_only_and_uses_a_dedicated_capability(self):
         self.assertIn("'/agent/insights'", self.source)
@@ -58,9 +61,37 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertIn("$data['source']       = 'CLOSED_RETAIL_SALES_ONLY';", method)
         self.assertIn("rest_ensure_response( $data )", method)
 
+    def test_inventory_route_is_get_only_scoped_and_aggregate_only(self):
+        route = self.route_block(self.source, "/agent/inventory-insights")
+        self.assertRegex(route, r"'methods'\s*=>\s*'GET'")
+        self.assertIn("array( $this, 'agent_inventory_insights' )", route)
+        self.assertIn("array( $this, 'can_use_agent_bridge' )", route)
+        start = self.source.index("public function agent_inventory_insights(")
+        end = self.source.index("public function reports_summary(", start)
+        method = self.source[start:end]
+        self.assertIn("$this->scope_locations()", method)
+        self.assertIn("$this->append_scope_filter( 'l.id'", method)
+        self.assertIn("Stockland_DB::read_results", method)
+        self.assertIn("READ_ONLY_AGGREGATES", method)
+        self.assertIn("ERP_STOCK_LEDGER_RESERVATIONS_AND_IN_TRANSIT", method)
+        self.assertNotIn("reports_summary(", method)
+        self.assertNotIn("staff_user_id", method)
+        self.assertNotIn("display_name", method)
+        self.assertNotIn("recent_sales", method)
+
+    def test_inventory_contract_is_read_only_and_excludes_row_level_data(self):
+        contract = self.inventory_contract
+        self.assertEqual(contract["operation"], "ERP_INVENTORY_SUMMARY_READ")
+        self.assertEqual(contract["route"], "/wp-json/stockland/v16/agent/inventory-insights")
+        self.assertEqual(contract["side_effects"], "NONE")
+        self.assertFalse(contract["approval_or_posting"])
+        self.assertIn("sku", contract["response"]["forbidden_fields"])
+        self.assertIn("employee", contract["response"]["forbidden_fields"])
+        self.assertEqual(contract["runtime"], "SOURCE_ONLY_NOT_DEPLOYED")
+
     def test_no_agent_mutation_route_is_added(self):
         routes = re.findall(r"register_rest_route\(\s*'stockland/v16'\s*,\s*'(/agent/[^']+)'", self.source)
-        self.assertEqual(routes, ["/agent/insights"])
+        self.assertEqual(routes, ["/agent/insights", "/agent/inventory-insights"])
 
 
     def test_agent_capability_is_not_granted_to_any_existing_role(self):
@@ -154,7 +185,9 @@ class AgentBridgeContractTests(unittest.TestCase):
     def test_external_intake_stays_disabled_until_its_own_bridge_contract_exists(self):
         self.assertIn('"INTAKE_VALIDATE"', self.security)
         self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.security)
-        self.assertIn('if (operation !== "ERP_REPORT_READ")', self.workflow)
+        self.assertIn('if (operation !== "ERP_REPORT_READ" && !isInventoryRead)', self.workflow)
+        self.assertIn('"ERP_INVENTORY_SUMMARY_READ"', self.security)
+        self.assertIn("isSafeInventoryPayload", self.workflow)
         self.assertIn('status: "WAITING_FOR_ERP_BRIDGE"', self.workflow)
         for route in ("/import/daily-sales", "/import/products", "/accounting/purchase-orders"):
             self.assertNotIn(route, self.workflow)
