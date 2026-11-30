@@ -612,7 +612,10 @@ try {
 			'Application Password Basic authentication did not authorize the signed read-only inventory route (HTTP ' . $http_status . '; Location: ' . $http_location . '; X-Redirect-By: ' . $redirect_by . ').'
 		);
 		$http_body = json_decode( wp_remote_retrieve_body( $http_response ), true );
-		stockland_agent_bridge_qa_assert( is_array( $http_body ), 'The HTTP Application Password response was not valid JSON.' );
+		stockland_agent_bridge_qa_assert(
+			is_array( $http_body ),
+			'The HTTP Application Password response was not valid JSON (Content-Type: ' . (string) wp_remote_retrieve_header( $http_response, 'content-type' ) . '; body preview: ' . substr( wp_remote_retrieve_body( $http_response ), 0, 400 ) . ').'
+		);
 		$http_location_ids = array_map(
 			static function ( $row ) {
 				return (int) ( $row['location_id'] ?? 0 );
