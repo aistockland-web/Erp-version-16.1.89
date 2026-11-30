@@ -1,4 +1,4 @@
-(function(){'use strict';const A=window.StocklandApp;const root=document.getElementById('stockland-app');let state={boot:null,setupStatus:null,view:'dashboard',q:'',inventoryQuery:'',productQuery:'',catalog:null,catalogQuery:null,catalogSearchPending:false,catalogLoading:false,catalogRequestId:0,reqDetails:{},users:[],report:null,finance:null,financeLoaded:false,unreadNotifications:0,setupAdvancing:false,skuPickerSeq:0,calendarMonth:null,calendarData:null,posSales:[],dashboardInsights:null,dashboardInsightsLoading:false,dashboardInsightsRequestId:0,wholesaleAdvice:null,wholesaleAdviceLoading:false,wholesaleAdviceError:'',wholesaleAdviceRequestId:0,wholesalePrefill:null};
+(function(){'use strict';const A=window.StocklandApp;const root=document.getElementById('stockland-app');let state={boot:null,setupStatus:null,view:'dashboard',q:'',inventoryQuery:'',productQuery:'',catalog:null,catalogQuery:null,catalogSearchPending:false,catalogLoading:false,catalogRequestId:0,reqDetails:{},users:[],report:null,finance:null,financeLoaded:false,unreadNotifications:0,setupAdvancing:false,skuPickerSeq:0,calendarMonth:null,calendarData:null,posSales:[],dashboardInsights:null,dashboardInsightsLoading:false,dashboardInsightsRequestId:0,wholesaleAdvice:null,wholesaleAdviceLoading:false,wholesaleAdviceError:'',wholesaleAdviceRequestId:0,wholesalePrefill:null,agentPlatform:null,agentPlatformLoading:false,agentPlatformError:'',agentPlatformDraft:null,agentPlatformEvaluation:null,agentPlatformSaving:false};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 const uiIcon=name=>{const p={home:'M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-9Z',cash:'M4 7h16v10H4zM8 12h8M9 9h.01M15 15h.01',cart:'M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H7M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',chart:'M5 19V10m7 9V5m7 14v-7',box:'M4 7.5 12 3l8 4.5v9L12 21l-8-4.5zM4 7.5l8 4.5 8-4.5M12 12v9',arrow:'M4 12h16m-7-7 7 7-7 7',list:'M6 6h13M6 12h13M6 18h13M3 6h.01M3 12h.01M3 18h.01',warehouse:'M3 21V8l9-5 9 5v16M6 21v-9h12v9M9 21v-5h6v5',transfer:'M4 7h16M16 3l4 4-4 4M20 17H4m4-4-4 4 4 4',return:'M9 6 4 11l5 5M4 11h10a5 5 0 0 1 5 5v1',close:'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0Zm8-4v5l3 2',report:'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',product:'M4 6h16M7 4v4m10-4v4M6 10h12v10H6z',upload:'M12 16V4m0 0-4 4m4-4 4 4M5 20h14',users:'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5 1a3 3 0 1 0 0-6',settings:'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8-3.5-2 1.2.2 2.3-2.1 2.1-2.3-.2-1.2 2H9.4l-1.2-2-2.3.2-2.1-2.1.2-2.3-2-1.2v-3l2-1.2-.2-2.3L7 3.4l2.3.2 1.2-2h3l1.2 2 2.3-.2 2.1 2.1-.2 2.3 2 1.2v3Z',audit:'M7 3h10v4H7zM6 7h12a2 2 0 0 1 2 2v9H4V9a2 2 0 0 1 2-2Zm3 5h6M9 16h6',calendar:'M5 4h14v16H5zM8 2v4m8-4v4M5 9h14M8 13h3m2 0h3m-8 4h3m2 0h3',health:'M12 20s-7-4.2-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.8-7 10-7 10',bell:'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',profile:'M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',search:'M21 21l-4.3-4.3M10.8 18a7.2 7.2 0 1 1 0-14.4 7.2 7.2 0 0 1 0 14.4Z'};return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(p[name]||p.list)+'"/></svg>'};
 const money=n=>new Intl.NumberFormat('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0))+' ETB';
@@ -176,7 +176,7 @@ const u=state.boot.user||{},c=u.capabilities||{};
 const canDailyPos=['branch_manager','sales_employee'].includes(u.role)&&!!c.daily_import;
 const canReports=!!(c.reports||u.can_cost);
 const canHR=state.setupStatus?.hr?.ready===true&&(!!c.hr_view||['owner','management'].includes(String(u.role||'')));
-const iconFor={dashboard:'home',intelligence:'chart',pos:'cash',daily:'upload',wholesale:'chart',returns:'return',dailyreport:'report',inventory:'box',reorder:'list',reconcile:'audit',warehouse:'warehouse',requests:'list',transfers:'transfer',operate:'arrow',closing:'close',finance:'chart',products:'product',hr:'users',users:'users',calendar:'calendar',control:'settings',audit:'audit',health:'health',settings:'settings',reports:'report'};
+const iconFor={dashboard:'home',intelligence:'chart',agents:'settings',pos:'cash',daily:'upload',wholesale:'chart',returns:'return',dailyreport:'report',inventory:'box',reorder:'list',reconcile:'audit',warehouse:'warehouse',requests:'list',transfers:'transfer',operate:'arrow',closing:'close',finance:'chart',products:'product',hr:'users',users:'users',calendar:'calendar',control:'settings',audit:'audit',health:'health',settings:'settings',reports:'report'};
 const button=(view,label,visible=true)=>visible?'<button type="button" title="'+esc(label)+'" aria-label="'+esc(label)+'" class="'+(state.view===view?'active ':'')+'sl-nav-item sl-nav-'+view+'" data-view="'+view+'"><span class="sl-nav-icon">'+uiIcon(iconFor[view]||'list')+'</span><span class="sl-nav-text">'+esc(label)+'</span></button>':'';
 const group=(key,label,icon,items)=>{
  const visible=items.filter(x=>x[2]);
@@ -202,7 +202,7 @@ return '<div class="sl-nav-section">WORKSPACE</div>'+button('dashboard','Dashboa
  button('finance','Finance & Accounting',!!c.finance_view)+
  button('hr','HR & Payroll',canHR)+
  group('management','Management','users',[
- ['users','Users & Organization',!!c.settings],['calendar','Business Calendar',!!c.settings],['audit','Audit Log',!!u.can_cost],['health','System Health',!!c.system_health],['control','System Control',!!c.install_schema]
+ ['users','Users & Organization',!!c.settings],['calendar','Business Calendar',!!c.settings],['audit','Audit Log',!!u.can_cost],['health','System Health',!!c.system_health],['control','System Control',!!c.install_schema],['agents','Agent Configuration Room',!!c.settings]
  ])+
  button('intelligence','Management Intelligence',!!(c.finance_view&&['owner','management'].includes(u.role)))+
  button('reports','Reports & Analytics',canReports)+
@@ -462,7 +462,7 @@ let b='';
 switch(state.view){
 case'finance':b=finance();break;case'branchops':b=branchOperations();break;case'dailyreport':b=dailyInventoryPage();break;case'operate':b=operate();break;case'pos':b=pos();break;case'daily':b=dailyImportPage();break;case'integrations':b=posIntegrationsPage();break;case'reconcile':b=reconcile();break;case'reorder':b=reorder();break;;case'inventory':b=inventory();break;case'warehouse':b=warehouse();break;
 case'requests':b=requests();break;case'transfers':b=transfers();break;case'wholesale':b=wholesale();break;
-case'returns':b=returns();break;case'closing':b=closing();break;case'reports':b=reports();break;case'intelligence':b=managementIntelligence();break;
+case'returns':b=returns();break;case'closing':b=closing();break;case'reports':b=reports();break;case'intelligence':b=managementIntelligence();break;case'agents':b=agentPlatformPage();break;
 case'products':b=products();break;case'products-import':b=productImportPage();break;case'calendar':b=businessCalendarPage();break;case'users':b=users();break;
 case'settings':b=settings();break;case'control':b=systemControlPage();break;case'hr':b=state.setupStatus?.hr?.ready===true?hr():hrSchemaPendingPage();break;case'audit':b=audit();break;case'health':b=health();break;
 default:b=dashboard()
@@ -483,13 +483,108 @@ if(content){
 applyFinanceTableLabels();
 bind();
 watchTableHolders();
-if(state.view==='intelligence')bindManagementIntelligence();
+if(state.view==='intelligence')bindManagementIntelligence();if(state.view==='agents'&&!state.agentPlatform&&!state.agentPlatformLoading)loadAgentPlatform();
 if(state.view==='dashboard'&&state.boot.user?.role==='owner'&&state.boot.user?.capabilities?.wholesale)loadWholesaleSurplusAdvice(false);
 if(state.view==='products' && !state.catalogLoading && !state.catalogSearchPending && (state.catalog===null || state.catalogQuery!==String(state.productQuery||'').trim())) {
   // Keep Product Master search server-backed; the transactional bootstrap list is not the catalog authority.
   loadProductCatalog();
 }
 }
+function agentPlatformDefaultDraft(){return {id:'',name:'',specialist:'product_catalog',purpose:'',audience_roles:['owner','management'],provider:'none',model:'',instructions:'',capabilities:[],status:'DRAFT'};}
+function loadAgentPlatform(){
+ if(state.agentPlatformLoading)return;state.agentPlatformLoading=true;state.agentPlatformError='';render();
+ api16('/app/agent-platform/configuration').then(data=>{state.agentPlatform=data;state.agentPlatformError='';state.agentPlatformEvaluation=null;}).catch(error=>{state.agentPlatformError=error.message||'Agent Platform configuration could not be loaded.';}).finally(()=>{state.agentPlatformLoading=false;render();});
+}
+function agentPlatformRoleNames(){return {owner:'Owner',management:'Management',branch_manager:'Branch Manager',sales_employee:'Sales Employee',warehouse_manager:'Warehouse Manager',warehouse_employee:'Warehouse Employee',auditor:'Auditor'};}
+function agentPlatformPage(){
+ const cfg=state.agentPlatform,draft=state.agentPlatformDraft||agentPlatformDefaultDraft(),roleNames=agentPlatformRoleNames();
+ if(!cfg)return '<div class="sl-dashboard-page" id="agentPlatformPage">'+title('Agent Configuration Room','Configure specialist business agents with controlled ERP capabilities.')+'<div class="sl-panel">'+(state.agentPlatformLoading?'<div class="sl-empty">Loading the Agent Platform registry…</div>':'<div class="sl-notice sl-danger-block">'+esc(state.agentPlatformError||'The configuration registry is unavailable.')+'</div><button type="button" class="sl-btn primary" id="refreshAgentPlatform">Retry</button>')+'</div></div>';
+ const agents=Array.isArray(cfg.agents)?cfg.agents:[],templates=Array.isArray(cfg.templates)?cfg.templates:[],capabilities=Array.isArray(cfg.capabilities)?cfg.capabilities:[],providers=Array.isArray(cfg.providers)?cfg.providers:[],runtime=cfg.runtime||{};
+ const agentCards=agents.length?agents.map(agent=>{
+  const status=String(agent.status||'DRAFT'),capNames=(Array.isArray(agent.capabilities)?agent.capabilities:[]).map(id=>id==='erp.retail.insights.read'?'Retail aggregate insights':id).join(', ')||'No capabilities assigned';
+  return '<article class="sl-card sl-agent-card"><div class="sl-statline"><div><div class="sl-eyebrow">'+esc(agent.specialist||'SPECIALIST')+'</div><h3>'+esc(agent.name||'Unnamed agent')+'</h3></div><span class="sl-pill '+(status==='DRAFT'?'info':status==='SUSPENDED'?'warn':'muted')+'">'+esc(status)+'</span></div><p>'+esc(agent.purpose||'')+'</p><div class="sl-sub">Audience: '+esc((agent.audience_roles||[]).map(role=>roleNames[role]||role).join(', '))+'</div><div class="sl-sub">Provider: '+esc(agent.provider||'none')+(agent.model?' · '+esc(agent.model):'')+'</div><div class="sl-sub">Capabilities: '+esc(capNames)+'</div><div class="sl-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="sl-btn sl-btn-sm" data-agent-edit="'+esc(agent.id)+'">Edit</button><button type="button" class="sl-btn sl-btn-sm" data-agent-duplicate="'+esc(agent.id)+'">Duplicate</button><button type="button" class="sl-btn sl-btn-sm" data-agent-evaluate="'+esc(agent.id)+'">Validate configuration</button></div></article>';
+ }).join(''):'<div class="sl-empty">No specialist profiles have been configured yet. Start from a template below.</div>';
+ const templateCards=templates.map(t=>'<button type="button" class="sl-card sl-agent-template" data-agent-template="'+esc(t.id)+'" style="text-align:left;cursor:pointer"><div class="sl-eyebrow">SPECIALIST TEMPLATE</div><b>'+esc(t.name)+'</b><p>'+esc(t.purpose)+'</p><span class="sl-sub">Configure this specialist</span></button>').join('');
+ const capabilityCards=capabilities.map(cap=>{
+  const available=cap.assignable===true&&cap.status==='AVAILABLE';
+  return '<div class="sl-panel"><div class="sl-statline"><b>'+esc(cap.name||cap.id)+'</b><span class="sl-pill '+(available?'success':'muted')+'">'+esc(cap.status)+'</span></div><div class="sl-sub">'+esc(cap.id)+'</div><p>'+esc(cap.description||'')+'</p><div class="sl-sub">'+esc(cap.mode||'')+' · '+esc(cap.data_scope||'')+'</div></div>';
+ }).join('');
+ const providerRows=providers.map(provider=>'<div class="sl-statline"><span>'+esc(provider.name)+'</span><span class="sl-pill muted">'+esc(provider.status)+'</span></div>').join('');
+ const roleChecks=(cfg.audience_roles||[]).map(role=>'<label class="sl-agent-role-option"><input type="checkbox" name="audience_roles" value="'+esc(role.id)+'" '+(draft.audience_roles.includes(role.id)?'checked':'')+'> '+esc(role.name)+'</label>').join('');
+ const providerOptions=providers.map(provider=>'<option value="'+esc(provider.id)+'" '+(draft.provider===provider.id?'selected':'')+'>'+esc(provider.name)+' — '+esc(provider.status)+'</option>').join('');
+ const templateOptions=templates.map(t=>'<option value="'+esc(t.id)+'" '+(draft.specialist===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('');
+ const capabilityOption=capabilities.filter(cap=>cap.assignable===true&&cap.status==='AVAILABLE').map(cap=>'<label class="sl-agent-role-option"><input type="checkbox" name="capabilities" value="'+esc(cap.id)+'" '+(draft.capabilities.includes(cap.id)?'checked':'')+'> '+esc(cap.name)+' <span class="sl-pill success">Read only</span></label>').join('')||'<div class="sl-empty">No assignable capability is currently available.</div>';
+ const evaluation=state.agentPlatformEvaluation?'<div class="sl-panel"><div class="sl-statline"><b>Configuration validation receipt</b><span class="sl-pill info">CONFIGURATION ONLY</span></div><p>'+esc(state.agentPlatformEvaluation.disclaimer||'')+'</p>'+(state.agentPlatformEvaluation.checks||[]).map(check=>'<div class="sl-statline"><span>'+esc(check.id)+'</span><span class="sl-pill '+(check.status==='PASS'?'success':check.status==='FAIL'?'danger':'warn')+'">'+esc(check.status)+'</span></div><div class="sl-sub">'+esc(check.detail)+'</div>').join('')+'<p><b>Activation allowed:</b> No</p></div>':'';
+ return '<div class="sl-dashboard-page sl-agent-platform" id="agentPlatformPage">'+
+ title('Agent Configuration Room','Create and manage specialist-agent profiles. This workspace configures metadata only; it does not execute agents or approve ERP transactions.','<button type="button" class="sl-btn" id="refreshAgentPlatform">Refresh registry</button>')+
+ '<div class="sl-notice sl-notice-warn"><b>Runtime unavailable:</b> '+esc(runtime.status||'SOURCE_ONLY_NOT_DEPLOYED')+'. Agent activation, model calls and automated business actions are disabled.</div>'+
+ '<div class="sl-grid sl-kpi-grid"><div class="sl-card"><div class="label">Configured profiles</div><div class="value">'+agents.length+'</div><div class="meta">Draft, suspended or retired</div></div><div class="sl-card"><div class="label">Assignable capabilities</div><div class="value">'+capabilities.filter(x=>x.assignable===true&&x.status==='AVAILABLE').length+'</div><div class="meta">Explicitly connected tools only</div></div><div class="sl-card"><div class="label">Model providers</div><div class="value">0</div><div class="meta">No provider credentials configured</div></div><div class="sl-card"><div class="label">Execution runtime</div><div class="value">OFF</div><div class="meta">No Worker/D1/Workflow deployment</div></div></div>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent registry</h3><small>Versioned specialist configuration; no profile can be activated from this release.</small></div><button type="button" class="sl-btn sl-btn-sm primary" id="newAgentProfile">New agent</button></div><div class="sl-grid sl-agent-card-grid">'+agentCards+'</div></section>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Specialist templates</h3><small>Start with a business-purpose template, then configure audience and approved tools.</small></div></div><div class="sl-grid sl-agent-template-grid">'+templateCards+'</div></section>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent configuration studio</h3><small>Only configuration fields are accepted. Credentials, arbitrary tools and active execution are not supported.</small></div></div>'+
+ '<form id="agentConfigForm" class="sl-panel"><input type="hidden" name="id" value="'+esc(draft.id||'')+'"><div class="sl-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">'+
+ '<label class="sl-field"><span>Agent name</span><input name="name" maxlength="80" required value="'+esc(draft.name||'')+'" placeholder="Example: Retail Insight Assistant"></label>'+
+ '<label class="sl-field"><span>Specialist family</span><select name="specialist">'+templateOptions+'</select></label>'+
+ '<label class="sl-field"><span>Model provider preference</span><select name="provider">'+providerOptions+'</select><small>All providers remain unconfigured until a secure Model Gateway is implemented.</small></label>'+
+ '<label class="sl-field"><span>Model label (optional)</span><input name="model" maxlength="120" value="'+esc(draft.model||'')+'" placeholder="Provider model label only"></label>'+
+ '<label class="sl-field"><span>Configuration state</span><select name="status"><option value="DRAFT" '+(draft.status==='DRAFT'?'selected':'')+'>Draft</option><option value="SUSPENDED" '+(draft.status==='SUSPENDED'?'selected':'')+'>Suspended</option><option value="RETIRED" '+(draft.status==='RETIRED'?'selected':'')+'>Retired</option></select><small>Active execution is not available.</small></label></div>'+
+ '<label class="sl-field"><span>Business purpose</span><textarea name="purpose" rows="2" maxlength="500" required>'+esc(draft.purpose||'')+'</textarea></label>'+
+ '<div class="sl-field"><span>Intended audience roles</span><div class="sl-agent-role-grid">'+roleChecks+'</div></div>'+
+ '<div class="sl-field"><span>Available capability assignment</span><div class="sl-agent-role-grid">'+capabilityOption+'</div><small>Only the existing role/location-scoped retail aggregate insights capability is assignable. Audience selection does not grant ERP access.</small></div>'+
+ '<label class="sl-field"><span>Specialist instructions</span><textarea name="instructions" rows="5" maxlength="4000" placeholder="Describe the agent's purpose, evidence standards and safe response boundaries. Do not enter secrets or private records.">'+esc(draft.instructions||'')+'</textarea></label>'+
+ '<div class="sl-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sl-btn primary" type="submit" '+(state.agentPlatformSaving?'disabled':'')+'>'+(state.agentPlatformSaving?'Saving…':'Save configuration')+'</button><button class="sl-btn" type="button" id="resetAgentDraft">Clear form</button><button class="sl-btn" type="button" id="validateCurrentAgent" '+(!draft.id||state.agentPlatformSaving?'disabled':'')+'>Validate saved configuration</button><button class="sl-btn" type="button" disabled title="Execution remains disabled until the runtime, provider gateway and approval controls are deployed.">Activate — unavailable</button></div></form></section>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Capability and tool registry</h3><small>Capabilities are separate from user permissions; every call must still pass the ERP bridge authorization.</small></div></div><div class="sl-grid">'+capabilityCards+'</div></section>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Model gateway</h3><small>Provider-neutral preferences only. No key entry or provider request is enabled.</small></div></div><div class="sl-panel">'+providerRows+'<div class="sl-sub" style="margin-top:10px">Credentials must be held in an approved platform secret store, never in agent profiles, WordPress options, D1, logs or prompts.</div></div></section>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Knowledge registry</h3><small>Approved SOPs and documents are not yet connected.</small></div></div><div class="sl-panel"><span class="sl-pill muted">'+esc((cfg.knowledge||{}).status||'NOT_CONNECTED')+'</span><p>'+esc((cfg.knowledge||{}).detail||'No knowledge sources are active.')+'</p></div></section>'+
+ (evaluation?'<section class="sl-block"><h3>Latest configuration check</h3>'+evaluation+'</section>':'')+
+ '<div class="sl-sub">Configuration revision '+esc(cfg.revision||0)+' · Product version '+esc(cfg.product_version||'16.2.18')+' · Execution mode: CONFIGURATION_ONLY_NOT_EXECUTABLE</div></div>';
+}
+function agentPlatformSelectTemplate(templateId){
+ const template=(state.agentPlatform?.templates||[]).find(item=>item.id===templateId);if(!template)return;
+ state.agentPlatformDraft={id:'',name:template.name,purpose:template.purpose,specialist:template.id,audience_roles:[...(template.default_roles||['owner','management'])],provider:'none',model:'',instructions:'',capabilities:[],status:'DRAFT'};
+ state.agentPlatformEvaluation=null;render();
+}
+function bindAgentPlatform(){
+ const page=document.getElementById('agentPlatformPage');if(!page||page.__agentPlatformBound)return;page.__agentPlatformBound=true;
+ page.querySelector('#refreshAgentPlatform')?.addEventListener('click',()=>{state.agentPlatform=null;loadAgentPlatform()});
+ page.querySelector('#newAgentProfile')?.addEventListener('click',()=>{state.agentPlatformDraft=agentPlatformDefaultDraft();state.agentPlatformEvaluation=null;render()});
+ page.querySelector('#resetAgentDraft')?.addEventListener('click',()=>{state.agentPlatformDraft=agentPlatformDefaultDraft();state.agentPlatformEvaluation=null;render()});
+ page.querySelectorAll('[data-agent-template]').forEach(button=>button.addEventListener('click',()=>agentPlatformSelectTemplate(button.dataset.agentTemplate)));
+ page.querySelectorAll('[data-agent-edit]').forEach(button=>button.addEventListener('click',()=>{
+  const agent=(state.agentPlatform?.agents||[]).find(item=>item.id===button.dataset.agentEdit);
+  if(agent){state.agentPlatformDraft={...agent,audience_roles:[...(agent.audience_roles||[])],capabilities:[...(agent.capabilities||[])]};state.agentPlatformEvaluation=null;render();}
+ }));
+ page.querySelectorAll('[data-agent-duplicate]').forEach(button=>button.addEventListener('click',()=>{
+  const agent=(state.agentPlatform?.agents||[]).find(item=>item.id===button.dataset.agentDuplicate);
+  if(agent){state.agentPlatformDraft={...agent,id:'',name:String(agent.name||'Agent')+' Copy',status:'DRAFT',audience_roles:[...(agent.audience_roles||[])],capabilities:[...(agent.capabilities||[])]};state.agentPlatformEvaluation=null;render();}
+ }));
+ page.querySelectorAll('[data-agent-evaluate]').forEach(button=>button.addEventListener('click',()=>validateAgentConfiguration(button.dataset.agentEvaluate)));
+ page.querySelector('#validateCurrentAgent')?.addEventListener('click',()=>{const id=page.querySelector('[name="id"]')?.value;if(id)validateAgentConfiguration(id);});
+ page.querySelector('#agentConfigForm')?.addEventListener('submit',saveAgentConfiguration);
+}
+async function saveAgentConfiguration(event){
+ event.preventDefault();if(state.agentPlatformSaving)return;
+ const form=event.currentTarget,read=name=>form.querySelector('[name="'+name+'"]')?.value||'';
+ const payload={
+  id:read('id'),name:read('name'),specialist:read('specialist'),purpose:read('purpose'),
+  audience_roles:[...form.querySelectorAll('[name="audience_roles"]:checked')].map(input=>input.value),
+  provider:read('provider'),model:read('model'),instructions:read('instructions'),
+  capabilities:[...form.querySelectorAll('[name="capabilities"]:checked')].map(input=>input.value),status:read('status')
+ };
+ state.agentPlatformSaving=true;render();
+ try{
+  const response=await api16('/app/agent-platform/agents',{method:'POST',body:JSON.stringify(payload)});
+  state.agentPlatformDraft=response.agent||null;state.agentPlatformEvaluation=null;
+  state.agentPlatform=await api16('/app/agent-platform/configuration');
+  toast('Agent configuration saved. Execution remains disabled.',false);
+ }catch(error){toast(error.message||'Agent configuration could not be saved.',true);}
+ finally{state.agentPlatformSaving=false;render();}
+}
+async function validateAgentConfiguration(id){
+ try{state.agentPlatformEvaluation=await api16('/app/agent-platform/evaluate',{method:'POST',body:JSON.stringify({id})});render();}
+ catch(error){toast(error.message||'Configuration validation failed.',true);}
+}
+
 function managementIntelligence(){
 const user=state.boot?.user||{},caps=user.capabilities||{},d=state.boot?.dashboard||{};
 if(!caps.finance_view||!['owner','management'].includes(String(user.role||'')))return '<div class="sl-panel"><div class="sl-notice sl-danger-block">Management Intelligence is restricted to authorized Owner and Management profiles.</div></div>';
@@ -1270,7 +1365,7 @@ return title('System Settings','Central controls for VAT, business identity and 
 function audit(){return title('Audit Log','Permanent activity history for management and authorized auditors.')+'<div class="sl-panel"><div id="auditTable"><div class="sl-empty">Loading…</div></div></div>'}
 function health(){return title('System Health','Production readiness checks for WordPress, database, ledger, REST and secure transport.','','sl-page-title-static')+'<div class="sl-panel sl-system-health-panel"><div class="sl-action-row"><button class="sl-btn primary" id="runHealth">RUN QUICK HEALTH CHECK</button><button class="sl-btn" id="runDeepHealth">RUN DEEP INTEGRITY AUDIT</button></div><p class="sl-sub">Quick checks are lightweight. The deep audit is read-only but may take longer on shared hosting; run it intentionally after a backup and during a quiet period.</p><div id="healthResult" style="margin-top:14px"><div class="sl-empty">Run the check.</div></div></div>'}
 function bind(){
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s);if($('#agentPlatformPage'))bindAgentPlatform();
 document.querySelectorAll('[data-clear-global-search]').forEach(b=>{if(!b.__slClearSearchBound){b.__slClearSearchBound=1;b.addEventListener('click',()=>{state.globalSearchSelection=null;render()});}});
 if($('#saleSku'))$('#saleSku').onchange=e=>{const p=state.boot.products.find(x=>x.sku===e.target.value);if(p){$('#salePrice').value=p.retail_price;if($('#saleSize'))$('#saleSize').value=p.size||'';if($('#saleColor'))$('#saleColor').value=p.color||''}};
 ['receiveForm','transferForm','whForm','retForm','closeForm','userForm','settingsForm','reqForm'].forEach(id=>{const f=document.getElementById(id);if(f&&!f.__slBound){f.__slBound=1;f.addEventListener('submit',submit)}});

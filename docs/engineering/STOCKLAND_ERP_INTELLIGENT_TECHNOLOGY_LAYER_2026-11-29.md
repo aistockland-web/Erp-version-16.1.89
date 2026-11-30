@@ -554,3 +554,22 @@ Deliver the first ERP-native Agent Configuration Room increment in the existing 
 - Runtime execution, orchestration, compact memory, knowledge connectors, real model evaluation and operational observability remain subsequent work and must not be shown as available.
 
 **Target disposition at opening:** PLANNED — no implementation changes in this record yet.
+
+
+## Implementation update — ERP-native Agent Configuration Room foundation
+
+- Added a Management/Owner control-plane interface in the existing 16.2.18 PWA, gated by the existing `stockland_manage_settings` capability.
+- Added strict configuration endpoints for registry read, agent profile save and configuration-only validation. Profiles are metadata in an existing WordPress option; no new ERP business tables, alternate identity system, generic CRUD or SQL tool were added.
+- Added nine specialist templates, a capability/tool catalogue, provider preferences and explicit knowledge/runtime readiness states. Only the already implemented aggregate-only retail insights capability is assignable.
+- Added Draft, Suspended and Retired configuration states. The API rejects Active; no activation, model call, provider request or workflow execution is possible from the room.
+- Agent configuration changes and validation receipts append to the existing Stockland audit chain. Saves use a bounded advisory lock and database transaction.
+- Added static control-plane contract tests and exact-source JavaScript/PHP checks to the intelligent-layer workflow.
+- The room's Validate Configuration action is a deterministic metadata check only. It is not the Evaluation Centre, a live model evaluation or an agent run.
+
+### Remaining platform work
+
+The complete platform is not yet finished. Specialist runtime/orchestration, provider adapters and protected secret storage, approval-aware workflow execution, knowledge connectors, approved Gmail/Drive intake, persistent compact memory, the real Evaluation Centre, MCP exposure, operational observability, Cloudflare resource provisioning and authenticated live-host bridge setup remain subsequent targets. The current Worker stays undeployed, provider credentials remain absent, and no production ERP data or installer bytes are changed.
+
+### Exact-head acceptance for this increment
+
+Record the implementation commit and exact Actions outcomes after the branch update. Pending, skipped or not-run checks must not be called PASS.

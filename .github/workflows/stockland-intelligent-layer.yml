@@ -8,6 +8,10 @@ on:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
       - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - src/stockland-erp-app/includes/rest/class-rest-app.php
+      - src/stockland-erp-app/assets/app.js
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
       - .github/workflows/stockland-intelligent-layer.yml
   pull_request:
     branches:
@@ -16,6 +20,10 @@ on:
       - infra/stockland-intelligent-layer/**
       - ci/qa/test_intelligent_agent_bridge_contract.py
       - ci/qa/test_document_intake_contract.py
+      - ci/qa/test_agent_platform_room_contract.py
+      - src/stockland-erp-app/includes/rest/class-rest-app.php
+      - src/stockland-erp-app/assets/app.js
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
       - .github/workflows/stockland-intelligent-layer.yml
 
 permissions:
@@ -80,5 +88,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify read-only bridge and connector-gated document-intake contracts
-        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check ERP PWA JavaScript syntax
+        run: node --check src/stockland-erp-app/assets/app.js
+
+      - name: Verify agent control-plane, bridge and document-intake contracts
+        run: python -m unittest ci/qa/test_intelligent_agent_bridge_contract.py ci/qa/test_document_intake_contract.py ci/qa/test_agent_platform_room_contract.py
