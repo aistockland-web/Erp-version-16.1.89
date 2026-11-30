@@ -225,7 +225,7 @@ function safeInventoryPayload() {
 test("ERP bridge URL preserves WordPress subdirectory and forces HTTPS", () => {
   assert.equal(
     buildInsightsUrl("https://erp.example/stockland/"),
-    "https://erp.example/stockland/wp-json/stockland/v16/agent/insights?period=7d",
+    "https://erp.example/stockland/wp-json/stockland/v16/agent/insights/?period=7d",
   );
   assert.throws(() => buildInsightsUrl("http://erp.example"));
   assert.throws(() => buildInsightsUrl("https://user:pass@erp.example"));
@@ -274,7 +274,7 @@ test("Worker-to-WordPress HMAC canonical request includes path, query, nonce and
     }),
     [
       "GET",
-      "/wp-json/stockland/v16/agent/insights",
+      "/wp-json/stockland/v16/agent/insights/",
       "period=7d",
       "1795910400",
       "0123456789abcdef0123456789abcdef",
@@ -306,7 +306,7 @@ test("ERP bridge rejects unexpected nested identity fields", () => {
 test("inventory bridge URL preserves WordPress subdirectory and forces HTTPS", () => {
   assert.equal(
     buildInventoryInsightsUrl("https://erp.example/stockland/"),
-    "https://erp.example/stockland/wp-json/stockland/v16/agent/inventory-insights",
+    "https://erp.example/stockland/wp-json/stockland/v16/agent/inventory-insights/",
   );
   assert.throws(() => buildInventoryInsightsUrl("http://erp.example"));
   assert.throws(() => buildInventoryInsightsUrl("https://user:pass@erp.example"));
@@ -428,7 +428,7 @@ test("PHP and Worker use the same signed bridge HMAC test vector", async () => {
   const secret = "stockland-cross-language-bridge-secret-32chars";
   const canonical = [
     "GET",
-    "/wp-json/stockland/v16/agent/insights",
+    "/wp-json/stockland/v16/agent/insights/",
     "location_id=42&period=7d",
     "1795910400",
     "0123456789abcdef0123456789abcdef",
