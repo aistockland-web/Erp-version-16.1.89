@@ -1,0 +1,30 @@
+name: Stockland supply-chain gates (E7 SBOM, E8 secrets)
+
+# International basis: NIST SP 800-218 SSDF (PS.1, PS.3), OWASP ASVS V2/V6, SPDX 2.3.
+# Fails the PR if a credential pattern exists anywhere in the tracked tree or full history,
+# or if the shipped SBOM no longer matches the exact plugin bytes.
+
+on:
+  pull_request:
+  push:
+    branches: ['delivery/**', 'main']
+
+permissions:
+  contents: read
+
+jobs:
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # checkout v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Repository secret scan (HEAD and history)
+        run: python3 scripts/release/security/repo_secret_scan.py .
+
+      - name: SBOM matches shipped bytes
+        run: python3 scripts/release/generate_sbom.py src/stockland-erp-app --check

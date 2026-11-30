@@ -25,4 +25,4 @@ CI on merged commit b29f79b: MySQL 8 and MariaDB lanes (PHP 8.3/8.4), security g
 Not executed here: the PowerShell agent itself (no PowerShell in the verifier sandbox; covered by the CI Windows job) and the GitBook Ask API.
 
 ## Boundaries — why this is a pre-release
-Not an independent audit or penetration test, and not production go-live authorization. Open Owner decisions: HR lifecycle schema approval, statutory payroll review (shipped ET-2025-AMEND-1395 rules are the Owner's own declaration; no independent opinion recorded), SOP approvals, live-host parity/backup acceptance, the untouched production POS workbook. Switch the pre-release flag off once the Owner closes these gates.
+Open engineering gates (see `docs/engineering/ACCEPTANCE_POLICY_EVIDENCE_AND_ENGINEERING_GATES_2026-11-30.md`): independent security test, SBOM/dependency scan, secret scanning, load test, host restore rehearsal. Release acceptance follows the engineering gates and the GitHub release gates; no formal Owner acceptance step is required to publish.

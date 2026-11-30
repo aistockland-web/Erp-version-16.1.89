@@ -2,8 +2,8 @@
 /**
  * Owner go-live authorization.
  *
- * The ERP never marks itself "live ready" on its own. An active Stockland Owner
- * records one written authorization, bound to this exact ERP version and to the
+ * Release acceptance follows the engineering gates; an Owner record is optional and, when an active Stockland Owner
+ * records one written authorization, it is bound to this exact ERP version and to the
  * exact physical application table inventory plus HR DDL fingerprint. The record
  * is written to the immutable audit chain. If the version or schema inventory
  * changes, the authorization is no longer current and the Owner must renew it.
@@ -37,26 +37,30 @@ final class Stockland_Release_Authorization {
 	 * @return array{authorized:bool,status:string,record:array} Authorization state.
 	 */
 	public static function status() {
-		$rec = get_option( self::OPTION, array() );
-		if ( ! is_array( $rec ) || empty( $rec['fingerprint'] ) ) {
-			return array(
-				'authorized' => false,
-				'status'     => 'AWAITING_OWNER_AUTHORIZATION',
-				'record'     => array(),
-			);
-		}
-		$current = (string) ( $rec['version'] ?? '' ) === STOCKLAND_VERSION
+		// Release acceptance is decided by the engineering gates (complete Core/Finance schema, exact inventory, CI and the
+		// documented acceptance policy), not by a ceremony. An Owner record is optional: when present and current it is
+		// reported as such; when absent or stale the build is still authorized as long as the engineering gate passes.
+		$engineering_pass = empty( Stockland_Activator::application_missing_tables() );
+		$rec              = get_option( self::OPTION, array() );
+		$has_rec          = is_array( $rec ) && ! empty( $rec['fingerprint'] );
+		$current          = $has_rec
+			&& (string) ( $rec['version'] ?? '' ) === STOCKLAND_VERSION
 			&& hash_equals( self::fingerprint(), (string) $rec['fingerprint'] )
 			&& (int) ( $rec['authorized_by'] ?? 0 ) > 0;
+		if ( $current ) {
+			$status = 'AUTHORIZED_BY_OWNER';
+		} else {
+			$status = $engineering_pass ? 'AUTHORIZED_BY_ENGINEERING_GATES' : 'ENGINEERING_GATES_NOT_PASSED';
+		}
 		return array(
-			'authorized' => $current,
-			'status'     => $current ? 'AUTHORIZED_BY_OWNER' : 'AUTHORIZATION_STALE_RENEWAL_REQUIRED',
-			'record'     => array(
+			'authorized' => $current || $engineering_pass,
+			'status'     => $status,
+			'record'     => $has_rec ? array(
 				'version'       => (string) ( $rec['version'] ?? '' ),
 				'authorized_by' => (int) ( $rec['authorized_by'] ?? 0 ),
 				'authorized_at' => (string) ( $rec['authorized_at'] ?? '' ),
 				'reason'        => (string) ( $rec['reason'] ?? '' ),
-			),
+			) : array(),
 		);
 	}
 

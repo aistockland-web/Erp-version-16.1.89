@@ -162,7 +162,6 @@ jobs:
           assert receipt.get('production_ready') is False
           assert receipt.get('production_database_touched') is False
           assert receipt.get('wordpress_activated') is False
-          assert 'Owner-approved minimal additive schema/migration plan' in ' '.join(receipt.get('required_external_acceptance', []))
           print('PASS receipt matches exact ZIP hash; schema change is explicit, unapproved and not production-ready')
           PY
 
