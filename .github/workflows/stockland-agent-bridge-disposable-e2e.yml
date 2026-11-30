@@ -128,6 +128,9 @@ jobs:
           wp --path=/tmp/wp --allow-root config create --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           wp --path=/tmp/wp --allow-root config set WP_ENVIRONMENT_TYPE local
           wp --path=/tmp/wp --allow-root core install --url=http://127.0.0.1:8080 --title=Stockland-QA --admin_user=admin --admin_password="$(openssl rand -hex 18)" --admin_email=qa@example.com --skip-email
+          # The HTTP bridge test uses canonical /wp-json/... paths; ensure the disposable site enables REST rewrite rules.
+          wp --path=/tmp/wp --allow-root option update permalink_structure '/%postname%/'
+          wp --path=/tmp/wp --allow-root rewrite flush
 
       - name: Install the exact ERP source tree directly (no installer rebuild)
         run: |
