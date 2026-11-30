@@ -73,6 +73,7 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
     def test_native_pwa_contains_management_configuration_room(self):
         self.assertIn("['agents','Agent Configuration Room',!!c.settings]", self.app)
         self.assertIn("case'agents':b=agentPlatformPage();break;", self.app)
+        self.assertIn("&&!state.agentPlatformError", self.app)
         self.assertIn("function agentPlatformPage()", self.app)
         self.assertIn("function bindAgentPlatform()", self.app)
         self.assertIn("function saveAgentConfiguration(", self.app)

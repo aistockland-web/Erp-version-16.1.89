@@ -483,7 +483,7 @@ if(content){
 applyFinanceTableLabels();
 bind();
 watchTableHolders();
-if(state.view==='intelligence')bindManagementIntelligence();if(state.view==='agents'&&!state.agentPlatform&&!state.agentPlatformLoading)loadAgentPlatform();
+if(state.view==='intelligence')bindManagementIntelligence();if(state.view==='agents'&&!state.agentPlatform&&!state.agentPlatformLoading&&!state.agentPlatformError)loadAgentPlatform();
 if(state.view==='dashboard'&&state.boot.user?.role==='owner'&&state.boot.user?.capabilities?.wholesale)loadWholesaleSurplusAdvice(false);
 if(state.view==='products' && !state.catalogLoading && !state.catalogSearchPending && (state.catalog===null || state.catalogQuery!==String(state.productQuery||'').trim())) {
   // Keep Product Master search server-backed; the transactional bootstrap list is not the catalog authority.
@@ -531,7 +531,7 @@ function agentPlatformPage(){
  '<label class="sl-field"><span>Business purpose</span><textarea name="purpose" rows="2" maxlength="500" required>'+esc(draft.purpose||'')+'</textarea></label>'+
  '<div class="sl-field"><span>Intended audience roles</span><div class="sl-agent-role-grid">'+roleChecks+'</div></div>'+
  '<div class="sl-field"><span>Available capability assignment</span><div class="sl-agent-role-grid">'+capabilityOption+'</div><small>Only the existing role/location-scoped retail aggregate insights capability is assignable. Audience selection does not grant ERP access.</small></div>'+
- '<label class="sl-field"><span>Specialist instructions</span><textarea name="instructions" rows="5" maxlength="4000" placeholder="Describe the agent's purpose, evidence standards and safe response boundaries. Do not enter secrets or private records.">'+esc(draft.instructions||'')+'</textarea></label>'+
+ '<label class="sl-field"><span>Specialist instructions</span><textarea name="instructions" rows="5" maxlength="4000" placeholder="Describe this agent purpose, evidence standards and safe response boundaries. Do not enter secrets or private records.">'+esc(draft.instructions||'')+'</textarea></label>'+
  '<div class="sl-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sl-btn primary" type="submit" '+(state.agentPlatformSaving?'disabled':'')+'>'+(state.agentPlatformSaving?'Saving…':'Save configuration')+'</button><button class="sl-btn" type="button" id="resetAgentDraft">Clear form</button><button class="sl-btn" type="button" id="validateCurrentAgent" '+(!draft.id||state.agentPlatformSaving?'disabled':'')+'>Validate saved configuration</button><button class="sl-btn" type="button" disabled title="Execution remains disabled until the runtime, provider gateway and approval controls are deployed.">Activate — unavailable</button></div></form></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Capability and tool registry</h3><small>Capabilities are separate from user permissions; every call must still pass the ERP bridge authorization.</small></div></div><div class="sl-grid">'+capabilityCards+'</div></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Model gateway</h3><small>Provider-neutral preferences only. No key entry or provider request is enabled.</small></div></div><div class="sl-panel">'+providerRows+'<div class="sl-sub" style="margin-top:10px">Credentials must be held in an approved platform secret store, never in agent profiles, WordPress options, D1, logs or prompts.</div></div></section>'+

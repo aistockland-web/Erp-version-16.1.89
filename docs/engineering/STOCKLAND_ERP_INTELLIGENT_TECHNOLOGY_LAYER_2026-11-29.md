@@ -573,3 +573,8 @@ The complete platform is not yet finished. Specialist runtime/orchestration, pro
 ### Exact-head acceptance for this increment
 
 Record the implementation commit and exact Actions outcomes after the branch update. Pending, skipped or not-run checks must not be called PASS.
+
+
+### First exact-head CI correction
+
+The first run on implementation head `66a4471eb552ba4d7074c2e04fd85ceee867f1ae` passed PHP 8.3 syntax and Worker checks but failed the newly added Node syntax step because a single-quoted UI string contained an unescaped apostrophe. The failure was confined to new PWA presentation text; no ERP business route or installer file was changed. The registry loader was also hardened so an unavailable registry shows a retry state instead of continuously retrying. Both corrections are included in the next exact-head commit; the full job must pass before this increment is treated as verified.
