@@ -62,5 +62,5 @@ $chk(
 		&& Stockland_Installer::hr_approval_is_current(),
 	json_encode( array( 'repeat' => $repeat, 'approval' => $approval_after_repeat ) )
 );
-$chk( 'go-live authorization is not inherited from the old version', ! Stockland_Release_Authorization::is_authorized() );
+$chk( 'an optional Owner go-live record is not inherited from the old version; the engineering gate decides', 'AUTHORIZED_BY_OWNER' !== Stockland_Release_Authorization::status()['status'] && Stockland_Release_Authorization::is_authorized() === empty( Stockland_Activator::application_missing_tables() ) );
 echo $fail ? "RESULT FAIL ($fail)\n" : "RESULT PASS\n"; if ( $fail ) { exit( 1 ); }

@@ -21,7 +21,7 @@ chk( 'five inventory locations seeded (Central Warehouse + 4 branches)', 5 === (
 chk( 'installing administrator has an Owner profile', 1 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}stock_users WHERE wp_user_id=1 AND role='owner' AND is_active=1" ) );
 chk( 'HR schema readiness remains fail-closed', ! Stockland_HR::is_schema_ready() );
 $health = rest_do_request( new WP_REST_Request( 'GET', '/stockland/v16/system/health' ) )->get_data();
-chk( 'live_ready false before Owner authorization', empty( $health['checks']['live_ready'] ) );
+chk( 'release gate follows the engineering gates: not passed while the additive HR schema is unapproved, and no Owner record is involved', ! Stockland_Release_Authorization::is_authorized() && 'ENGINEERING_GATES_NOT_PASSED' === Stockland_Release_Authorization::status()['status'] && empty( Stockland_Release_Authorization::status()['record'] ) );
 $auth = new WP_REST_Request( 'POST', '/stockland/v16/system/release-authorization' );
 $auth->set_param( 'reason', 'Automated disposable baseline verification' );
 chk( 'live release authorization refused while HR approval is pending (HTTP 409)', 409 === rest_do_request( $auth )->get_status() );

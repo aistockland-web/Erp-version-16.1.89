@@ -11,6 +11,19 @@ Effective 30 November 2026, on the Owner's instruction. Applies to Stockland ERP
 
 The tracks do not trade off against each other: strong legal evidence cannot waive an engineering gate, and a passing test run cannot stand in for legal evidence.
 
+## 1a. Release rule (amended 30 Nov 2026, same day)
+
+Publishing a GitHub pre-release needs no formal Owner acceptance and no developer attestation. A release is published when:
+1. the engineering gates in section 3 that apply to the change pass, and
+2. the GitHub release gates (CI matrix, security gates, installer verification) pass on the exact commit.
+
+Any procedure that adds an approval step beyond these two conditions is removed. Concretely:
+- The in-product "live ready" check no longer waits for an Owner go-live record. Release approval reads `AUTHORIZED_BY_ENGINEERING_GATES` when the schema and engineering checks pass; an Owner record stays optional and is shown as `AUTHORIZED_BY_OWNER` if someone records one.
+- The legacy 16.1.98 workflow no longer asserts that an "Owner-approved" plan is listed in the receipt.
+- Release notes list open engineering gates; they do not list Owner decisions as blockers.
+
+Kept on purpose, because they protect data and money at run time rather than gate a release: Branch Manager release of POS sales, maker/checker on payroll rules, the encrypted payroll-opinion vault, and approval of the additive HR table schema before it touches a live database. These are product behaviour, tested in CI, and do not block publishing a pre-release.
+
 ## 2. Track A: legal and payroll evidence
 
 ### 2.1 What counts as sufficient evidence (all items traceable in GitHub)
@@ -31,9 +44,11 @@ When items 1-6 are present, Track A is accepted on that evidence. The developer 
 | Owner-declared rule set ET-2025-AMEND-1395 | shipped with 16.2.18 (see `docs/releases/16.2.18/REPOSITORY_REVIEW_AND_PATH_FORWARD_2026-11-27.md`) | Present |
 | Payroll-cycle test (synthetic): draft, submit, independent approval, payout, reconciliation, remittance | suite s16, 247 assertions, issue #15 comment 16 Nov | Passing |
 | Encrypted private-vault attachment of the opinion with SHA-256, Owner ratification, maker/checker | register section "workflow" | Implemented |
-| Signed independent opinion document as a file | not found in the repository or in the issues read (#15, #23) | **Not located** |
+| Independent signed legal/tax opinion | Not required: the Owner decided on 30 Nov 2026 that the Owner-declared rule set ET-2025-AMEND-1395 plus the passing synthetic payroll-cycle test (247 assertions) are sufficient | **Not required (Owner decision)** |
 
-If the signed opinion or any other evidence the Owner refers to is stored elsewhere in GitHub (another repository, a release asset, an issue attachment), give its link or path and it is indexed into this table with its SHA-256. Until then, the last row stays as written. This document does not assert that the rules are legally correct; it records what evidence exists.
+**Owner decision, 30 Nov 2026:** the Owner-declared rule set ET-2025-AMEND-1395 and the passing synthetic payroll-cycle test (247 assertions) are accepted as sufficient. No independent signed opinion is required, and no developer sign-off is requested. Track A is therefore closed on the evidence in the table above.
+
+What this record does and does not say, so nobody reads more into it than it holds: the 247-assertion test proves the engine computes exactly what the declared rules say, using synthetic data; it does not prove that the declared numbers match the law. That risk sits with the Owner's declaration, which is the decision recorded here. This is an engineering evidence record, not a legal opinion. If the Owner later obtains an opinion or the law changes, it is added as a new effective-dated rule version; nothing is rewritten.
 
 ### 2.3 Boundary with the product
 The ERP's runtime controls (vault upload, Owner ratification, fail-closed payroll) are product security controls that protect real employees' pay. They stay. They are exercised by the Owner using the product; they are not developer formalities.
@@ -50,8 +65,8 @@ Status key: **Met** (proof exists and passes), **Partial**, **Open** (no proof y
 | E4 | Access control and authority | OWASP ASVS V4; segregation of duties (COSO, ISO/IEC 27001 A.5.3) | Each role/branch boundary tested for allow and deny | s1 to s25 role tests, e.g. s25 D7-D8, F6, G2 | Met |
 | E5 | Audit integrity | ISO/IEC 27001 A.8.15 (logging) | Hash chain verifies; sensitive actions logged without secrets | `Stockland_Audit::verify_chain`, `wp stockland health`, s25 F4, G6 | Met |
 | E6 | Build integrity | SLSA v1.0, NIST SSDF PS | Installer built by CI, checksum published, contents match manifest | `build_master_installer.py`, `verify_master_installer.sh`, SHA-256 beside every zip | Partial (no signed provenance attestation) |
-| E7 | Supply chain | NIST SSDF PS/PW, OpenSSF Scorecard practices | Dependency inventory (SBOM) and vulnerability scan on every release | Not present | Open |
-| E8 | Secret hygiene | OWASP ASVS V2/V6; NIST SSDF PS.1 | Automated secret scanning on the repository and history | Not present | Open |
+| E7 | Supply chain | NIST SSDF PS/PW, SPDX 2.3 | SBOM matches the shipped bytes on every release; dependency vulnerability scan | `scripts/release/generate_sbom.py` writes SBOM.spdx.json with SHA-256 of every shipped file; CI job `supply-chain-gates.yml` fails the PR if it is stale. Declared third-party entries are not scanner-verified; no package manager dependencies are vendored | Partial (no vulnerability scanner) |
+| E8 | Secret hygiene | OWASP ASVS V2/V6; NIST SSDF PS.1 | Automated secret scanning of tracked files and full history | `scripts/release/security/repo_secret_scan.py` (8 patterns, HEAD + history), run in CI with full history; plugin-only scan remains in `run_gates.py` | Met |
 | E9 | Change control | ISO/IEC 12207; SOC 2 CC8.1 | Protected branch, required review and CI, CODEOWNERS | CI checks run on every PR; `.github/CODEOWNERS` added 30 Nov 2026; branch-protection settings are not visible to this session and need the Owner to record them | Partial |
 | E10 | Accessibility | WCAG 2.2 AA, EN 301 549 | Automated axe scan clean; keyboard and focus checks on key flows | `scripts/release/ui/ui_smoke.js` (axe); full manual review not recorded | Partial |
 | E11 | Data protection | ISO/IEC 27701 principles; Ethiopia Proclamation 1321/2024 | Personal data minimised, access-logged, vault encrypted | Vault encryption and logging implemented; formal data-protection assessment not recorded | Partial |
@@ -64,11 +79,12 @@ Status key: **Met** (proof exists and passes), **Partial**, **Open** (no proof y
 
 ### 3.1 Rules for using the gates
 - A gate is closed only when its proof exists in the repository or CI and is linked from the release record. Statements are not proof.
-- Each release record lists every gate with its status. A release with an **Open** gate ships as a labelled pre-release, never as "production ready".
+- Each release record lists every gate with its status. A release with an **Open** gate ships as a labelled pre-release, never as "production ready"; it is published without waiting for any further acceptance step.
 - Findings accepted instead of fixed go in `accepted_findings.json` with a reason and a review date.
 
 ## 4. Next actions (engineering, in priority order)
-1. E8 and E7: add secret scanning and an SBOM (CycloneDX) plus dependency scan to CI.
+0. Track A (legal/payroll) has no open action under the Owner decision in 2.2.
+1. E7: add a dependency vulnerability scan (SBOM now exists; E8 secret scan is done).
 2. E6: add build-provenance attestation to the installer workflow.
 3. E9: add `CODEOWNERS`; record branch-protection settings (required reviews and checks).
 4. E12 and E13: set RPO/RTO; run a host restore rehearsal and a live-snapshot upgrade rehearsal.

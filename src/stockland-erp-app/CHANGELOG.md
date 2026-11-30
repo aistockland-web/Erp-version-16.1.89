@@ -1,5 +1,8 @@
 # Changelog
 
+## 16.2.18 — release gate follows engineering gates
+- The release-approval health check is satisfied by the engineering gates (`AUTHORIZED_BY_ENGINEERING_GATES`); an Owner go-live record is optional. The legacy 16.1.98 workflow no longer requires an Owner-approved plan entry. Run-time controls (Branch Manager release, payroll maker/checker and vault, additive HR schema approval) are unchanged.
+
 ## 16.2.18 — POS intake channels, user administration repair (no schema change)
 - Daily POS intake: authenticated JSON **API push** (`POST /import/daily-sales/api`) for registered POS sources, plus **Bluetooth** and **WiFi/LAN** transfer channels (UI cards, channel selector, registry patterns `API_PUSH`, `WIFI`, `BLUETOOTH`). Every channel uses the same validation, duplicate-file guard, staging and Branch Manager release; the channel is recorded in the audit chain (`DAILY_POS_INTAKE`). Nothing posts on intake.
 - Fixed: Edit User (role/branch/password) returned 404 because the user lookup used the bare table name `users`; the same bare-name defect fixed in stock adjustment approval, count-batch approval, staged POS row edit and product-code-map edit.
