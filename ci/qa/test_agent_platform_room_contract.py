@@ -38,7 +38,8 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
     def test_unknown_fields_and_non_connected_capabilities_are_rejected(self):
         validator = self.rest[self.rest.index("private function agent_platform_validate_agent_payload"):self.rest.index("public function agent_platform_save_agent")]
         self.assertIn("$actual !== $expected_sorted", validator)
-        self.assertIn("'erp.retail.insights.read' !== $capability", validator)
+        self.assertIn("'erp.inventory.summary.read'", validator)
+        self.assertIn("'erp.inventory.summary.read'", self.rest)
         self.assertIn("agent_config_capability_not_available", validator)
         self.assertIn("PLANNED_NOT_CONNECTED", self.rest)
         self.assertIn("CONTRACT_ONLY_DISABLED", self.rest)
@@ -81,6 +82,7 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
         self.assertIn("api16('/app/agent-platform/configuration')", self.app)
         self.assertIn("api16('/app/agent-platform/agents'", self.app)
         self.assertIn("api16('/app/agent-platform/evaluate'", self.app)
+        self.assertIn("Inventory aggregate summary", self.app)
 
     def test_no_provider_secret_fields_or_activation_control_are_exposed(self):
         self.assertIn("Model provider preference", self.app)
