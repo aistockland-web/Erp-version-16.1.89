@@ -34,6 +34,11 @@ class Stockland_REST_Import_V16 {
 	// A 5,000-row cap leaves headroom for WordPress, XML/shared-string buffers and DB payloads.
 	const MAX_IMPORT_ROWS = 5000;
 
+	/** Row ceiling per import. 5,000 is the compact default; a capacity profile may raise it, never lower it. */
+	public static function max_import_rows() {
+		return max( self::MAX_IMPORT_ROWS, (int) apply_filters( 'stockland_import_max_rows', self::MAX_IMPORT_ROWS ) );
+	}
+
 	/**
 	 * Initializes the import controller and registers its dependencies.
 	 *
@@ -362,7 +367,7 @@ class Stockland_REST_Import_V16 {
 			Stockland_Runtime_Diagnostics::stage( ( 'PRODUCT_MASTER' === $type ? 'product_master_sheet:' : 'daily_pos_sheet:' ) . substr( sanitize_key( (string) $sheet ), 0, 50 ) );
 			$header = null; $headers = array(); $mapping = array(); $profile = null; $auto = null; $buffer = array(); $out = array(); $data_rows = 0;
 			$source_meta = array( 'format' => 'GENERIC', 'source_date' => null, 'markers' => array(), 'totals' => array() );
-			foreach ( $xlsx->stream_rows( $sheet, Stockland_XLSX::MAX_PHYSICAL_ROW_NODES ) as $record ) {
+			foreach ( $xlsx->stream_rows( $sheet, Stockland_XLSX::max_physical_rows() ) as $record ) {
 				$row_number = (int) $record['row_number'];
 				$values = (array) $record['values'];
 				if ( 'DAILY_SALES' === $type ) {
@@ -412,7 +417,7 @@ class Stockland_REST_Import_V16 {
 					$r = $this->stream_assoc_row( $source_values, $headers );
 					if ( null !== $r ) {
 						$r['__excel_row'] = $row_number; $out[] = $r; ++$data_rows;
-						if ( $data_rows > self::MAX_IMPORT_ROWS ) throw new Exception( ( 'PRODUCT_MASTER' === $type ? 'Product Master' : 'Daily POS' ) . ' file exceeds the ' . esc_html( (string) self::MAX_IMPORT_ROWS ) . '-row safety limit. Split the workbook.' );
+						if ( $data_rows > self::max_import_rows() ) throw new Exception( ( 'PRODUCT_MASTER' === $type ? 'Product Master' : 'Daily POS' ) . ' file exceeds the ' . esc_html( (string) self::max_import_rows() ) . '-row safety limit. Split the workbook.' );
 					}
 				}
 			}
@@ -927,7 +932,7 @@ class Stockland_REST_Import_V16 {
 		if ( $size <= 0 ) {
 			throw new Exception( 'The uploaded import file is empty.' );
 		}
-		if ( $size > Stockland_XLSX::MAX_FILE_BYTES ) {
+		if ( $size > Stockland_XLSX::max_file_bytes() ) {
 			throw new Exception( 'XLSX file is too large. Maximum allowed size is 8 MB.' );
 		}
 		return array(
@@ -1185,8 +1190,8 @@ class Stockland_REST_Import_V16 {
 		if ( ! $lines ) {
 			return new WP_Error( 'api_lines_required', 'Send at least one sale line.', array( 'status' => 400 ) );
 		}
-		if ( count( $lines ) > self::MAX_IMPORT_ROWS ) {
-			return new WP_Error( 'api_too_many_lines', 'Send at most ' . self::MAX_IMPORT_ROWS . ' lines per call; split by business day and branch.', array( 'status' => 413 ) );
+		if ( count( $lines ) > self::max_import_rows() ) {
+			return new WP_Error( 'api_too_many_lines', 'Send at most ' . self::max_import_rows() . ' lines per call; split by business day and branch.', array( 'status' => 413 ) );
 		}
 		$csv = array( array( 'receipt_no', 'sku', 'qty', 'unit_price', 'line_total', 'vat_amount', 'vat_mode', 'date', 'customer' ) );
 		foreach ( $lines as $n => $line ) {
@@ -1340,8 +1345,8 @@ class Stockland_REST_Import_V16 {
 					continue;
 				}$rows[] = $src;
 			} $ignored_rows = count( $all_rows ) - count( $rows );
-			if ( count( $rows ) > self::MAX_IMPORT_ROWS ) {
-				throw new Exception( 'The daily POS file exceeds the ' . self::MAX_IMPORT_ROWS . '-row safety limit. Split it by business day/branch.' );
+			if ( count( $rows ) > self::max_import_rows() ) {
+				throw new Exception( 'The daily POS file exceeds the ' . self::max_import_rows() . '-row safety limit. Split it by business day/branch.' );
 			}$map          = $found['mapping'];
 			$has_qty       = ! empty( $map['qty'] );
 			$vat_rate      = Stockland_DB::get_vat_rate();
@@ -2394,8 +2399,8 @@ class Stockland_REST_Import_V16 {
 				)
 			);
 			$ignored_rows       = count( $all_rows ) - count( $rows );
-			if ( count( $rows ) > self::MAX_IMPORT_ROWS ) {
-				throw new Exception( 'Product Master import exceeds ' . self::MAX_IMPORT_ROWS . ' rows. Split the workbook.' );
+			if ( count( $rows ) > self::max_import_rows() ) {
+				throw new Exception( 'Product Master import exceeds ' . self::max_import_rows() . ' rows. Split the workbook.' );
 			}$hash    = hash_file( 'sha256', $file['path'] );
 			$job_key  = hash( 'sha256', $hash . '|PRODUCT_MASTER' );
 			$existing = Stockland_DB::read_row( $wpdb->prepare( 'SELECT * FROM %i WHERE import_key=%s LIMIT 1', Stockland_DB::table( 'import_jobs' ), $job_key ), ARRAY_A );
@@ -2728,7 +2733,7 @@ class Stockland_REST_Import_V16 {
 				"SELECT source_row_number AS `row_number`,COALESCE(mapped_sku,sku) AS sku,variant_id,status FROM %i WHERE job_id=%d AND status='POSTED' ORDER BY source_row_number LIMIT %d",
 				Stockland_DB::table( 'import_rows' ),
 				(int) $job_id,
-				self::MAX_IMPORT_ROWS
+				self::max_import_rows()
 			),
 			ARRAY_A
 		);
@@ -2794,7 +2799,7 @@ class Stockland_REST_Import_V16 {
 					$mapping = array();
 				}
 			}
-			$candidate_rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, self::MAX_IMPORT_ROWS ), ARRAY_A );
+			$candidate_rows = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number ASC LIMIT %d", Stockland_DB::table( 'import_rows' ), $job_id, self::max_import_rows() ), ARRAY_A );
 			$rows           = array();
 			$variant_rows   = array();
 			foreach ( (array) $candidate_rows as $candidate ) {

@@ -28,6 +28,21 @@ class Stockland_XLSX {
 	const MAX_ZIP_UNCOMPRESSED_BYTES = 96 * 1024 * 1024;
 	const MAX_ZIP_RATIO              = 200;
 
+	/** Upload size ceiling. The constant is the compact default; a capacity profile may raise it, never lower it. */
+	public static function max_file_bytes() {
+		return max( self::MAX_FILE_BYTES, (int) apply_filters( 'stockland_import_max_file_bytes', self::MAX_FILE_BYTES ) );
+	}
+
+	/** Physical row ceiling per sheet. The constant is the compact default; a capacity profile may raise it, never lower it. */
+	/** Worksheet XML ceiling, scaled with the file-size ceiling (compact default 64 MB). */
+	public static function max_sheet_xml_bytes() {
+		return max( self::MAX_SHEET_XML_BYTES, 8 * self::max_file_bytes() );
+	}
+
+	public static function max_physical_rows() {
+		return max( self::MAX_PHYSICAL_ROW_NODES, (int) apply_filters( 'stockland_import_max_physical_rows', self::MAX_PHYSICAL_ROW_NODES ) );
+	}
+
 	/**
 	 * Active workbook ZIP archive.
 	 *
@@ -65,7 +80,7 @@ class Stockland_XLSX {
 			throw new Exception( 'Invalid XLSX upload.' );
 		}
 		$size = filesize( $file );
-		if ( $size > self::MAX_FILE_BYTES ) {
+		if ( $size > self::max_file_bytes() ) {
 			throw new Exception( 'XLSX file is too large. Maximum allowed size is 8 MB.' );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Binary signature validation needs a native stream before ZipArchive parses the upload.
@@ -97,7 +112,7 @@ class Stockland_XLSX {
 				$usize         = (int) ( $st['size'] ?? 0 );
 				$csize         = (int) ( $st['comp_size'] ?? 0 );
 				$uncompressed += $usize;
-				if ( $uncompressed > self::MAX_ZIP_UNCOMPRESSED_BYTES ) {
+				if ( $uncompressed > max( self::MAX_ZIP_UNCOMPRESSED_BYTES, 12 * self::max_file_bytes() ) ) {
 					throw new Exception( 'XLSX expands beyond the shared-host safety limit.' );
 				}
 				if ( $csize > 1024 && $usize > ( $csize * self::MAX_ZIP_RATIO ) ) {
@@ -369,7 +384,8 @@ class Stockland_XLSX {
 	 * @return Generator<int, array> Worksheet rows with physical row numbers.
 	 * @throws Exception When the reader, worksheet or row exceeds validation limits.
 	 */
-	public function stream_rows( $sheet, $max_physical_rows = self::MAX_PHYSICAL_ROW_NODES ) {
+	public function stream_rows( $sheet, $max_physical_rows = null ) {
+		$max_physical_rows = null === $max_physical_rows ? self::max_physical_rows() : min( (int) $max_physical_rows, self::max_physical_rows() );
 		if ( ! $this->zip || ! class_exists( 'XMLReader' ) ) {
 			throw new Exception( 'This hosting does not provide the required streaming XLSX reader (ZipArchive + XMLReader).' );
 		}
@@ -378,7 +394,7 @@ class Stockland_XLSX {
 		}
 		$path = $this->sheets[ $sheet ];
 		$size = $this->entry_size( $path );
-		if ( null !== $size && $size > self::MAX_SHEET_XML_BYTES ) {
+		if ( null !== $size && $size > self::max_sheet_xml_bytes() ) {
 			throw new Exception( 'Worksheet ' . esc_html( $sheet ) . ' exceeds the XLSX uncompressed safety limit. Split the workbook.' );
 		}
 		$stream = $this->zip->getStream( $path );
