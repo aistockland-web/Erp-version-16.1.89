@@ -1,3 +1,17 @@
+# OWNER ARCHITECTURE OVERRIDE — PLATFORM-INDEPENDENT ERP (2 DECEMBER 2026)
+
+This decision supersedes any older hosting, shared-host, free-tier, resource-profile, and scheduler assumptions elsewhere in this repository. Keep older records as historical evidence only; they are not active product constraints.
+
+- Stockland ERP is a complete standard ERP product. Established SaaS systems such as Odoo are capability/maturity benchmarks, not required providers. Do not claim exact parity or multi-tenancy without implementation evidence.
+- Do not design the product around InfinityFree, a shared host, one domain/provider, fixed PHP quotas, one container shape, Codespaces quota, or any free-plan resource cap. Paid production infrastructure is acceptable and is selected separately by the Owner.
+- Do not add compact/standard/full capacity profiles or arbitrary product-level upload, file-size, worksheet-row, or total-import-row ceilings. Runtime limits are governed by the actual deployment; diagnostics report them rather than impose lower app-specific limits.
+- Use durable, incremental imports and background jobs for large or long-running work. Keep bounded transaction units distinct from total job size. Preserve ZIP/input security validation, idempotency, locks, audit and access control.
+- Server-side schedulers, queues, workers, and automation are allowed. Use deployment-appropriate mechanisms behind replaceable adapters; do not mandate WordPress pseudo-cron or a named external provider.
+- Cloudflare, Oracle, n8n, Docker, and other providers are optional adapters or historical examples, not mandatory ERP dependencies. The `deploy/oracle-free/` files are archived reference material only.
+- Preserve Branch Manager release as the final Daily POS business approval, separate import workflows, source reconciliation, exactly-once posting, locks, maker/checker, role/location scope, ledger and audit invariants.
+- Keep the verified 16.2.18 reference installer immutable. Work only on the dedicated owner decision branch and review PR; do not merge, release, migrate, or deploy without separate authorization.
+- Current-code caveat: the preview path still materializes validated rows/intermediate data in PHP memory. Do not claim effectively unlimited import capacity until durable incremental parse-to-staging and resumable worker processing are implemented and measured.
+
 # CURRENT OWNER ENGINEERING DIRECTIVE — STOCKLAND ERP 16.2.18 (2026-11-28)
 
 This dated directive supersedes conflicting historical version-selection, execution-environment, and release-governance instructions elsewhere in this file. Preserve older notes as history; do not treat them as the active scope.
