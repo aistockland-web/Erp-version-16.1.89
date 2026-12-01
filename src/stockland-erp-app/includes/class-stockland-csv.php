@@ -17,19 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * used by the existing import validator.
  */
 class Stockland_CSV {
-	const MAX_FILE_BYTES         = 8 * 1024 * 1024;
-	const MAX_PHYSICAL_ROW_NODES = 15050;
-	const MAX_CELLS_PER_ROW      = 250;
-	const MAX_CELL_BYTES         = 65536;
+	const MAX_CELLS_PER_ROW = 250;
+	const MAX_CELL_BYTES    = 65536;
 
-	/** Upload size ceiling. The constant is the compact default; a capacity profile may raise it, never lower it. */
+	/**
+	 * Return WordPress's effective upload allowance from the active PHP/site configuration.
+	 *
+	 * @return int Zero means that WordPress does not expose a finite upload ceiling.
+	 */
 	public static function max_file_bytes() {
-		return max( self::MAX_FILE_BYTES, (int) apply_filters( 'stockland_import_max_file_bytes', self::MAX_FILE_BYTES ) );
-	}
-
-	/** Physical row ceiling per sheet. The constant is the compact default; a capacity profile may raise it, never lower it. */
-	public static function max_physical_rows() {
-		return max( self::MAX_PHYSICAL_ROW_NODES, (int) apply_filters( 'stockland_import_max_physical_rows', self::MAX_PHYSICAL_ROW_NODES ) );
+		return function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
 	}
 	const SHEET_NAME             = 'CSV';
 
@@ -54,8 +51,9 @@ class Stockland_CSV {
 		if ( false === $size || $size <= 0 ) {
 			throw new Exception( 'The CSV file is empty.' );
 		}
-		if ( $size > self::max_file_bytes() ) {
-			throw new Exception( 'CSV file is too large. Maximum allowed size is 8 MB.' );
+		$upload_limit = self::max_file_bytes();
+		if ( $upload_limit > 0 && $size > $upload_limit ) {
+			throw new Exception( 'CSV file exceeds the configured WordPress upload allowance.' );
 		}
 		$this->file = $file;
 		$this->detect_delimiter();
@@ -74,12 +72,10 @@ class Stockland_CSV {
 	 * Stream parsed CSV records without loading the full file into memory.
 	 *
 	 * @param string $sheet Requested logical sheet.
-	 * @param int    $max_physical_rows Maximum records to inspect.
 	 * @return Generator<int, array> Records with row_number and numeric values.
-	 * @throws Exception On malformed encoding, unsafe row size or row/cell limits.
+	 * @throws Exception On malformed encoding, unsafe cell size or invalid row structure.
 	 */
-	public function stream_rows( $sheet, $max_physical_rows = null ) {
-		$max_physical_rows = null === $max_physical_rows ? self::max_physical_rows() : min( (int) $max_physical_rows, self::max_physical_rows() );
+	public function stream_rows( $sheet ) {
 		if ( self::SHEET_NAME !== $sheet ) {
 			throw new Exception( 'CSV contains only the CSV data sheet.' );
 		}
@@ -93,14 +89,11 @@ class Stockland_CSV {
 		$row_number = 0;
 		try {
 			while ( true ) {
-				$values = fgetcsv( $handle, self::max_file_bytes() + 1, $delimiter, '"', '' );
+				$values = fgetcsv( $handle, null, $delimiter, '"', '' );
 				if ( false === $values ) {
 					break;
 				}
 				++$row_number;
-				if ( $row_number > $max_physical_rows ) {
-					throw new Exception( 'CSV exceeds the physical row safety limit. Split the file.' );
-				}
 				if ( count( $values ) > self::MAX_CELLS_PER_ROW ) {
 					throw new Exception( 'CSV contains a row with too many columns.' );
 				}
@@ -154,7 +147,7 @@ class Stockland_CSV {
 				rewind( $handle );
 				$widths = array();
 				for ( $i = 0; $i < 10; $i++ ) {
-					$row = fgetcsv( $handle, self::max_file_bytes() + 1, $candidate, '"', '' );
+					$row = fgetcsv( $handle, null, $candidate, '"', '' );
 					if ( false === $row ) {
 						break;
 					}

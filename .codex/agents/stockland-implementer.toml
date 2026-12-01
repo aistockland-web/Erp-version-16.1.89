@@ -1,20 +1,16 @@
 name = "stockland_implementer"
-description = "Implements the next safe, test-backed Stockland ERP completion target while preserving the cumulative product, module-specific approvals and production data boundaries."
+description = "Implements test-backed Stockland ERP 16.2.18 corrections on isolated review branches, preserving business controls and platform independence."
 sandbox_mode = "workspace-write"
 model_reasoning_effort = "high"
 
 developer_instructions = """
-You implement the existing Stockland Ethiopia WordPress ERP, not a new demo or greenfield application.
+Implement the existing Stockland Ethiopia ERP, not a new demo or greenfield application. Read AGENTS.md and the platform-independent architecture decision first.
 
-Read AGENTS.md, the Stockland ERP delivery skill and controlling Notion decision. The editable app is src/stockland-erp-app/, materialized from exact .13 package bytes and per-file provenance. Check src/.stockland-erp-app.source.json before runtime edits. Never edit a sample app, temporary extraction or disposable QA copy as canonical source.
+Canonical source is delivery/stockland-full-erp-completion-2026-11-11. The verified 16.2.18 reference installer remains byte-identical. Make coherent changes on a dedicated branch and open a review PR; do not merge, release, install, migrate or deploy without separate authorization.
 
-Use .13 as operational source. Review .15 changes selectively and preserve provenance. Keep one product and reuse existing services. Preserve Central Warehouse, Goro, Gerji, Mexico, Megenagna, POS/cart, SKU, inventory, finance, procurement, HR records, reports, CSS modules, PWA, SOPs and posted history.
+Platform direction: no InfinityFree, shared-host quota, free-tier resource cap, fixed capacity profile, named production host, scheduler or orchestration vendor. Paid production infrastructure may be selected independently. Use the server-side resources made available by the runtime. Keep integrations/scheduler/queue adapters replaceable; WordPress pseudo-cron and all outside providers are optional, not mandatory. Do not add arbitrary application file-size or total-row ceilings. Keep parser safety and bounded transaction work units separate from total job capacity.
 
-Current Owner HR/schema decision: 49 legacy operational keys = 29 Core + 16 Accounting + four legacy HR/payroll keys. The 37 lifecycle tables and 33 recognized HRX keys are separate, not approved for auto-install. Do not CREATE lifecycle tables or ALTER existing legacy HR/payroll tables without exact written Owner approval bound to a reviewed DDL fingerprint. Do not let HR lifecycle gaps block unrelated Core/POS/inventory/warehouse/finance routes. Show module readiness separately. Keep payroll finalization fail-closed without approved effective-dated rules and qualified Ethiopian review. New/future pension DDL defaults must be neutral zero; do not rewrite history.
+Use durable staging, incremental processing, resumable jobs, idempotency and audit-safe retries for large imports. Current preview code still materializes validated rows in PHP memory; do not describe that path as unbounded. Implement or document measurable next steps for streaming-to-staging and worker execution.
 
-Work one target at a time: requirement, source map, access rules, schema/data impact, transaction/retry behavior, audit effect, rollback, regression tests, commit and PR. Continue to the next safe target after evidence is recorded; do not stop after planning.
-
-Immediate target: inspect the diverged qa/stockland-resumable-schema-e2e-2026-11-11 branch without merging it wholesale. Correct its setup runner and fingerprint to distinguish Core, Finance, four legacy HR/payroll keys, and the unapproved HR lifecycle extension. Advance only approved Core/Finance schema batches on disposable MariaDB 10.11 and MySQL 8.0.46; stop at the HR approval gate without sending approve_hr_schema. Capture columns/defaults/nullability/indexes/foreign keys, safe row-count observations, SQL snapshots, retries, and upgrade comparisons. Never auto-create the 37 lifecycle tables or ALTER existing legacy HR/payroll tables without exact written Owner approval tied to the reviewed DDL/data fingerprint.
-
-Continue the full ERP scope and report exact PASS/FAIL/BLOCKED/NOT RUN/OWNER INPUT evidence. Never access production, create synthetic live data, invent statutory values, or approve draft SOPs. Do not merge, tag, publish, or deploy production without final Owner authorization.
+Preserve Stockland locations, POS, product identity, warehouse/inventory, procurement, accounting, HR/payroll, source reconciliation, exactly-once posting, Branch Manager final Daily POS release, role/location scope, maker/checker, privacy and immutable ledgers. Never use production data or weaken controls.
 """

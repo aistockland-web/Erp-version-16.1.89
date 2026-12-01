@@ -1,5 +1,5 @@
 {
-  "name": "Stockland Ethiopia ERP — Free Codespaces profile (4 core / 16 GB RAM)",
+  "name": "Stockland Ethiopia ERP — engineering environment",
   "dockerComposeFile": "docker-compose.yml",
   "service": "workspace",
   "workspaceFolder": "/workspaces/stockland-erp",
@@ -54,9 +54,5 @@
         "GitHub.copilot-chat"
       ]
     }
-  },
-  "hostRequirements": {
-    "cpus": 4,
-    "memory": "16gb"
   }
 }

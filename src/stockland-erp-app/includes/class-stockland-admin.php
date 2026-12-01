@@ -510,7 +510,7 @@ class Stockland_Admin {
 			echo '</form>';
 		}
 
-		echo '<h2 style="margin-top:24px">WordPress hosting compatibility</h2>';
+		echo '<h2 style="margin-top:24px">Server runtime diagnostics</h2>';
 		echo '<table class="widefat striped" style="max-width:900px"><tbody>';
 		echo '<tr><td><strong>PHP version</strong></td><td>' . esc_html( phpversion() ) . ' (plugin requires 8.3+)</td></tr>';
 		echo '<tr><td><strong>MySQL/MariaDB version</strong></td><td>' . esc_html( $wpdb->db_version() ) . '</td></tr>';

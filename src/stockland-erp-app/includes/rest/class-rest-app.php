@@ -1351,10 +1351,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	}
 
 	/**
-	 * Default health requests are deliberately lightweight on constrained shared hosting.
-	 * The previous default performed full-table ledger/GL reconciliation and loaded every
-	 * audit-log row into one PHP request, which could exhaust CPU/memory and return HTTP 502.
-	 * A deep scan is opt-in only (?mode=deep); it is never triggered by the normal UI button.
+	 * Default health requests perform lightweight operational checks. Full ledger/GL and audit-chain reconciliation remains an explicit deep scan (?mode=deep), so expensive integrity work is not repeated on every routine health poll.
 
 	 * @param WP_REST_Request $request REST request that supplies the operation parameters.
 	 */
@@ -1367,7 +1364,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		$diagnostics  = array();
 		$checks['db'] = ( 1 === (int) Stockland_DB::read_var( 'SELECT 1' ) );
 		// Environment diagnostics are read-only and contain no credentials. They make
-		// the live acceptance evidence self-contained on constrained shared hosting.
+		// the live acceptance evidence self-contained for the selected runtime.
 		$diagnostics['php_runtime']         = PHP_VERSION;
 		$diagnostics['wordpress_runtime']   = get_bloginfo( 'version' );
 		$diagnostics['database_server']     = ( $checks['db'] ? (string) Stockland_DB::read_var( 'SELECT VERSION()' ) : 'unavailable' );
@@ -1773,31 +1770,34 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			$employees_table = Stockland_DB::table( 'employees' );
 			$comp_table      = Stockland_DB::table( 'employee_compensation' );
 			$as_of           = current_time( 'Y-m-d' );
-			$eligible_rows   = Stockland_DB::read_results(
-				$wpdb->prepare(
-					"SELECT e.id, e.employee_id, c.id AS compensation_id, c.base_salary, c.taxable_allowance_total, c.exempt_allowance_total, c.pensionable_salary, c.standard_deduction_total, c.statutory_classification_status, c.statutory_classification_note, c.allowance_breakdown_json FROM %i e LEFT JOIN %i c ON c.id=(SELECT c2.id FROM %i c2 WHERE c2.employee_id=e.id AND c2.effective_from<=%s ORDER BY c2.effective_from DESC,c2.id DESC LIMIT 1) WHERE e.status='ACTIVE' AND UPPER(COALESCE(e.employment_type,''))<>'RETAINER_SERVICE' AND (e.hire_date IS NULL OR e.hire_date<=%s) AND (e.termination_date IS NULL OR e.termination_date>=%s) ORDER BY e.id ASC LIMIT 5001",
-					$employees_table,
-					$comp_table,
-					$comp_table,
-					$as_of,
-					$as_of,
-					$as_of
-				),
-				ARRAY_A
-			);
-			if ( ! is_array( $eligible_rows ) ) {
-				// A failed diagnostic query is UNKNOWN, never zero unresolved employees.
-				$diagnostics['payroll_compensation_classification']['scan_query_failed'] = true;
-				$checks['payroll_compensation_classification']                           = false;
-			} else {
-				$scan_truncated = count( $eligible_rows ) > 5000;
-				if ( $scan_truncated ) {
-					$eligible_rows = array_slice( $eligible_rows, 0, 5000 );
+			$unresolved         = 0;
+			$safe_prepared      = 0;
+			$unresolved_reasons = array();
+			$last_employee_id  = 0;
+			$batch_size        = max( 1, (int) apply_filters( 'stockland_runtime_diagnostic_batch_size', 500 ) );
+			$scan_query_failed = false;
+			do {
+				$wpdb->last_error = '';
+				$eligible_rows    = Stockland_DB::read_results(
+					$wpdb->prepare(
+						"SELECT e.id, e.employee_id, c.id AS compensation_id, c.base_salary, c.taxable_allowance_total, c.exempt_allowance_total, c.pensionable_salary, c.standard_deduction_total, c.statutory_classification_status, c.statutory_classification_note, c.allowance_breakdown_json FROM %i e LEFT JOIN %i c ON c.id=(SELECT c2.id FROM %i c2 WHERE c2.employee_id=e.id AND c2.effective_from<=%s ORDER BY c2.effective_from DESC,c2.id DESC LIMIT 1) WHERE e.status='ACTIVE' AND UPPER(COALESCE(e.employment_type,''))<>'RETAINER_SERVICE' AND (e.hire_date IS NULL OR e.hire_date<=%s) AND (e.termination_date IS NULL OR e.termination_date>=%s) AND e.id>%d ORDER BY e.id ASC LIMIT %d",
+						$employees_table,
+						$comp_table,
+						$comp_table,
+						$as_of,
+						$as_of,
+						$as_of,
+						$last_employee_id,
+						$batch_size
+					),
+					ARRAY_A
+				);
+				if ( ! is_array( $eligible_rows ) || '' !== (string) $wpdb->last_error ) {
+					$scan_query_failed = true;
+					break;
 				}
-				$unresolved         = 0;
-				$safe_prepared      = 0;
-				$unresolved_reasons = array();
 				foreach ( $eligible_rows as $compensation_row ) {
+					$last_employee_id = (int) $compensation_row['id'];
 					$validation_error = empty( $compensation_row['compensation_id'] )
 						? 'Current compensation record is missing.'
 						: Stockland_Payroll_Statutory::compensation_record_validation_error( $compensation_row );
@@ -1810,6 +1810,13 @@ class Stockland_REST_App extends Stockland_REST_Base {
 						++$safe_prepared;
 					}
 				}
+			} while ( count( $eligible_rows ) === $batch_size );
+
+			if ( $scan_query_failed ) {
+				// A failed diagnostic query is UNKNOWN, never zero unresolved employees.
+				$diagnostics['payroll_compensation_classification']['scan_query_failed'] = true;
+				$checks['payroll_compensation_classification']                           = false;
+			} else {
 				$excluded = (int) Stockland_DB::read_var(
 					$wpdb->prepare(
 						"SELECT COUNT(*) FROM %i WHERE status='ACTIVE' AND UPPER(COALESCE(employment_type,''))='RETAINER_SERVICE' AND (hire_date IS NULL OR hire_date<=%s) AND (termination_date IS NULL OR termination_date>=%s)",
@@ -1818,26 +1825,19 @@ class Stockland_REST_App extends Stockland_REST_Base {
 						$as_of
 					)
 				);
+				ksort( $unresolved_reasons, SORT_STRING );
 				$diagnostics['payroll_compensation_classification']['safe_management_prepared_employees'] = $safe_prepared;
-				$diagnostics['payroll_compensation_classification']['scan_truncated']                     = $scan_truncated;
-				if ( $scan_truncated ) {
-					// Do not publish a fabricated exact count beyond the explicit shared-hosting limit.
-					$diagnostics['payroll_compensation_classification']['unresolved_active_employees'] = null;
-					$diagnostics['payroll_compensation_classification']['unresolved_reasons']          = array();
-					$diagnostics['payroll_compensation_classification']['scan_query_failed']           = false;
-					$checks['payroll_compensation_classification']                                     = false;
-				} else {
-					ksort( $unresolved_reasons, SORT_STRING );
-					$diagnostics['payroll_compensation_classification']['unresolved_active_employees']         = $unresolved;
-					$diagnostics['payroll_compensation_classification']['unresolved_reasons']                  = $unresolved_reasons;
-					$diagnostics['payroll_compensation_classification']['excluded_retainer_service_contracts'] = $excluded;
-					$checks['payroll_compensation_classification'] = 0 === $unresolved;
-				}
+				$diagnostics['payroll_compensation_classification']['scan_truncated']                     = false;
+				$diagnostics['payroll_compensation_classification']['scan_query_failed']                  = false;
+				$diagnostics['payroll_compensation_classification']['unresolved_active_employees']        = $unresolved;
+				$diagnostics['payroll_compensation_classification']['unresolved_reasons']                 = $unresolved_reasons;
+				$diagnostics['payroll_compensation_classification']['excluded_retainer_service_contracts'] = $excluded;
+				$checks['payroll_compensation_classification'] = 0 === $unresolved;
 			}
 		}
 
-		// Source/runtime boundary checks are deliberately narrow: only executable
-		// integration/scheduling/trigger primitives are forbidden in the final build.
+		// Inventory optional integration and scheduler call sites for architecture review.
+		// Provider adapters and server-side schedulers are permitted, never mandatory.
 		$root_php_files = glob( STOCKLAND_PLUGIN_DIR . '*.php' );
 		if ( ! $root_php_files ) {
 			$root_php_files = array();
@@ -1873,11 +1873,9 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				$trigger_hits[] = basename( $source_file );
 			}
 		}
-		$checks['no_external_provider_runtime']        = empty( $integration_hits );
-		$checks['no_scheduler_dependency']             = empty( $scheduler_hits );
 		$checks['no_database_trigger']                 = empty( $trigger_hits );
-		$diagnostics['external_provider_runtime_hits'] = array_values( array_unique( $integration_hits ) );
-		$diagnostics['scheduler_dependency_hits']      = array_values( array_unique( $scheduler_hits ) );
+		$diagnostics['optional_external_integration_call_sites'] = array_values( array_unique( $integration_hits ) );
+		$diagnostics['optional_scheduler_api_call_sites'] = array_values( array_unique( $scheduler_hits ) );
 		$diagnostics['database_trigger_hits']          = array_values( array_unique( $trigger_hits ) );
 
 		// Functional contract gates: these don't fabricate data; they prove that the
@@ -2069,7 +2067,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			);
 			$checks['supplemental_integrity_scan']      = false;
 		}
-		$checks['live_ready'] = ( $checks['db'] && $checks['php_runtime'] && $checks['xlsx_upload_capacity'] && $checks['balance_model_contract'] && $checks['core_schema'] && $checks['full_schema'] && $checks['schema_contract_expected'] && $checks['schema_contract_inventory_match'] && $checks['legacy_schema_contract_49'] && $checks['schema_contract_approved'] && $checks['release_approval'] && $checks['accounting_schema_upgrade_ready'] && $checks['hr_schema_upgrade_ready'] && $checks['ledger_runtime'] && $checks['rest_v16'] && $checks['frontend_route'] && $checks['ssl'] && $checks['xlsx_reader'] && $checks['xlsx_streaming_reader'] && $checks['xlsx_xmlreader_stream'] && $checks['sourcing_service'] && $checks['no_advisor_runtime'] && $checks['logo_asset'] && $checks['audit_chain'] && $checks['identifier_integrity'] && $checks['ledger_references'] && $checks['no_negative_stock'] && $checks['balance_reconciled'] && $checks['ap_ar_reconciled'] && $checks['reservation_integrity'] && $checks['general_ledger_balanced'] && $checks['procurement_references'] && $checks['authorization_scope_table'] && $checks['import_rows_schema'] && $checks['notifications_schema'] && $checks['product_master_contract'] && $checks['daily_pos_contract'] && $checks['daily_pos_article_summary_layout'] && $checks['warehouse_receiving_contract'] && $checks['sku_mapping_contract'] && $checks['variant_first_product_identity'] && $checks['four_layer_import_contract'] && $checks['product_master_no_stock_contract'] && $checks['xlsx_stream_contract'] && $checks['sourcing_no_mutation_contract'] && $checks['no_external_provider_runtime'] && $checks['no_scheduler_dependency'] && $checks['no_database_trigger'] && $checks['pwa_registration_source'] && $checks['payroll_statutory_model'] && $checks['payroll_compensation_classification'] && $checks['supplemental_integrity_scan'] );
+		$checks['live_ready'] = ( $checks['db'] && $checks['php_runtime'] && $checks['xlsx_upload_capacity'] && $checks['balance_model_contract'] && $checks['core_schema'] && $checks['full_schema'] && $checks['schema_contract_expected'] && $checks['schema_contract_inventory_match'] && $checks['legacy_schema_contract_49'] && $checks['schema_contract_approved'] && $checks['release_approval'] && $checks['accounting_schema_upgrade_ready'] && $checks['hr_schema_upgrade_ready'] && $checks['ledger_runtime'] && $checks['rest_v16'] && $checks['frontend_route'] && $checks['ssl'] && $checks['xlsx_reader'] && $checks['xlsx_streaming_reader'] && $checks['xlsx_xmlreader_stream'] && $checks['sourcing_service'] && $checks['no_advisor_runtime'] && $checks['logo_asset'] && $checks['audit_chain'] && $checks['identifier_integrity'] && $checks['ledger_references'] && $checks['no_negative_stock'] && $checks['balance_reconciled'] && $checks['ap_ar_reconciled'] && $checks['reservation_integrity'] && $checks['general_ledger_balanced'] && $checks['procurement_references'] && $checks['authorization_scope_table'] && $checks['import_rows_schema'] && $checks['notifications_schema'] && $checks['product_master_contract'] && $checks['daily_pos_contract'] && $checks['daily_pos_article_summary_layout'] && $checks['warehouse_receiving_contract'] && $checks['sku_mapping_contract'] && $checks['variant_first_product_identity'] && $checks['four_layer_import_contract'] && $checks['product_master_no_stock_contract'] && $checks['xlsx_stream_contract'] && $checks['sourcing_no_mutation_contract'] && $checks['no_database_trigger'] && $checks['pwa_registration_source'] && $checks['payroll_statutory_model'] && $checks['payroll_compensation_classification'] && $checks['supplemental_integrity_scan'] );
 		$failed_checks        = array();
 		foreach ( $checks as $check_key => $check_value ) {
 			if ( 'live_ready' !== $check_key && 'ok' !== $check_key && ! $check_value ) {

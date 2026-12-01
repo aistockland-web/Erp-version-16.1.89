@@ -10,37 +10,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Bounded XLSX reader for constrained WordPress/shared hosting.
+ * Streaming XLSX reader for the Stockland ERP import pipeline.
  *
  * Workbook metadata remains small SimpleXML reads. Operational import sheets are
  * streamed row-by-row through ZipArchive::getStream() + XMLReader so a full
  * worksheet XML document is never materialized in PHP memory.
  */
 class Stockland_XLSX {
-	const MAX_FILE_BYTES             = 8 * 1024 * 1024;
-	const MAX_SHARED_STRINGS         = 250000;
-	const MAX_SHARED_XML_BYTES       = 32 * 1024 * 1024;
-	const MAX_SHEET_XML_BYTES        = 64 * 1024 * 1024;
-	const MAX_PHYSICAL_ROW_NODES     = 15050;
-	const MAX_CELLS_PER_ROW          = 250;
-	const MAX_ROW_XML_BYTES          = 2 * 1024 * 1024;
-	const MAX_ZIP_ENTRIES            = 300;
-	const MAX_ZIP_UNCOMPRESSED_BYTES = 96 * 1024 * 1024;
-	const MAX_ZIP_RATIO              = 200;
+	const MAX_CELLS_PER_ROW = 250;
+	const MAX_ROW_XML_BYTES = 2 * 1024 * 1024;
+	const MAX_ZIP_RATIO     = 200;
 
-	/** Upload size ceiling. The constant is the compact default; a capacity profile may raise it, never lower it. */
+	/**
+	 * Return WordPress's effective upload allowance from the active PHP/site configuration.
+	 *
+	 * @return int Zero means that WordPress does not expose a finite upload ceiling.
+	 */
 	public static function max_file_bytes() {
-		return max( self::MAX_FILE_BYTES, (int) apply_filters( 'stockland_import_max_file_bytes', self::MAX_FILE_BYTES ) );
+		return function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
 	}
 
-	/** Physical row ceiling per sheet. The constant is the compact default; a capacity profile may raise it, never lower it. */
-	/** Worksheet XML ceiling, scaled with the file-size ceiling (compact default 64 MB). */
-	public static function max_sheet_xml_bytes() {
-		return max( self::MAX_SHEET_XML_BYTES, 8 * self::max_file_bytes() );
-	}
-
-	public static function max_physical_rows() {
-		return max( self::MAX_PHYSICAL_ROW_NODES, (int) apply_filters( 'stockland_import_max_physical_rows', self::MAX_PHYSICAL_ROW_NODES ) );
+	/**
+	 * Return the archive expansion boundary derived from the actual compressed workbook size.
+	 *
+	 * @param int $archive_size Compressed archive size in bytes.
+	 * @return int Maximum expanded bytes allowed by the parser's ZIP-bomb defense.
+	 */
+	public static function max_sheet_xml_bytes( $archive_size ) {
+		$archive_size = max( 0, (int) $archive_size );
+		return $archive_size > 0 ? (int) min( PHP_INT_MAX, $archive_size * self::MAX_ZIP_RATIO ) : PHP_INT_MAX;
 	}
 
 	/**
@@ -48,6 +46,7 @@ class Stockland_XLSX {
 	 *
 	 * @var ZipArchive|null
 	 */
+	private $archive_size = 0;
 	private $zip = null;
 	/**
 	 * Legacy PclZip reader kept for older integration compatibility.
@@ -79,9 +78,11 @@ class Stockland_XLSX {
 		if ( ! is_file( $file ) || filesize( $file ) <= 0 ) {
 			throw new Exception( 'Invalid XLSX upload.' );
 		}
-		$size = filesize( $file );
-		if ( $size > self::max_file_bytes() ) {
-			throw new Exception( 'XLSX file is too large. Maximum allowed size is 8 MB.' );
+		$size               = (int) filesize( $file );
+		$this->archive_size = $size;
+		$upload_limit       = self::max_file_bytes();
+		if ( $upload_limit > 0 && $size > $upload_limit ) {
+			throw new Exception( 'XLSX file exceeds the configured WordPress upload allowance.' );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Binary signature validation needs a native stream before ZipArchive parses the upload.
 		$fh = fopen( $file, 'rb' );
@@ -100,10 +101,11 @@ class Stockland_XLSX {
 				throw new Exception( 'Could not open XLSX file.' );
 			}
 			$entries = (int) $this->zip->numFiles;
-			if ( $entries <= 0 || $entries > self::MAX_ZIP_ENTRIES ) {
+			if ( $entries <= 0 ) {
 				throw new Exception( 'XLSX contains an unsafe number of ZIP entries.' );
 			}
-			$uncompressed = 0;
+			$uncompressed     = 0;
+			$max_uncompressed = self::max_sheet_xml_bytes( $size );
 			for ( $i = 0;$i < $entries;$i++ ) {
 				$st = $this->zip->statIndex( $i );
 				if ( ! is_array( $st ) ) {
@@ -112,10 +114,10 @@ class Stockland_XLSX {
 				$usize         = (int) ( $st['size'] ?? 0 );
 				$csize         = (int) ( $st['comp_size'] ?? 0 );
 				$uncompressed += $usize;
-				if ( $uncompressed > max( self::MAX_ZIP_UNCOMPRESSED_BYTES, 12 * self::max_file_bytes() ) ) {
-					throw new Exception( 'XLSX expands beyond the shared-host safety limit.' );
+				if ( $uncompressed > $max_uncompressed ) {
+					throw new Exception( 'XLSX archive expansion exceeds the parser safety ratio.' );
 				}
-				if ( $csize > 1024 && $usize > ( $csize * self::MAX_ZIP_RATIO ) ) {
+				if ( $csize > 0 && $usize > ( $csize * self::MAX_ZIP_RATIO ) ) {
 					throw new Exception( 'XLSX contains an unsafe ZIP decompression ratio.' );
 				}
 			}
@@ -125,7 +127,7 @@ class Stockland_XLSX {
 				require_once $pcl;
 			}
 			if ( ! class_exists( 'PclZip' ) ) {
-				throw new Exception( 'This hosting does not provide an XLSX ZIP reader.' );
+				throw new Exception( 'The active PHP runtime does not provide a compatible XLSX ZIP reader.' );
 			}
 			$this->pcl = new PclZip( $file );
 		}
@@ -230,21 +232,13 @@ class Stockland_XLSX {
 		if ( ! $this->zip && ! $this->pcl ) {
 			return;
 		}
-		$size = $this->entry_size( 'xl/sharedStrings.xml' );
-		if ( null !== $size && $size > self::MAX_SHARED_XML_BYTES ) {
-			throw new Exception( 'XLSX shared strings section is too large for the hosting safety limit.' );
-		}
 		if ( $this->zip && class_exists( 'XMLReader' ) && method_exists( 'XMLReader', 'fromStream' ) ) {
 			$stream = $this->zip->getStream( 'xl/sharedStrings.xml' );
 			if ( false !== $stream ) {
 				$reader = XMLReader::fromStream( $stream, null, LIBXML_NONET | LIBXML_COMPACT );
-				$count  = 0;
 				while ( $reader->read() ) {
 					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader's native API exposes the documented nodeType/localName properties.
 					if ( XMLReader::ELEMENT === $reader->nodeType && 'si' === $reader->localName ) {
-						if ( ++$count > self::MAX_SHARED_STRINGS ) {
-							throw new Exception( 'XLSX contains too many shared strings.' );
-						}
 						$raw = $reader->readOuterXml();
 						if ( strlen( $raw ) > self::MAX_ROW_XML_BYTES ) {
 							throw new Exception( 'XLSX shared string entry is too large.' );
@@ -271,11 +265,7 @@ class Stockland_XLSX {
 		if ( ! $x ) {
 			return;
 		}
-		$count = 0;
 		foreach ( $x->si as $si ) {
-			if ( ++$count > self::MAX_SHARED_STRINGS ) {
-				throw new Exception( 'XLSX contains too many shared strings.' );
-			}
 			$this->shared[] = $this->text_parts( $si );
 		}
 	}
@@ -380,22 +370,20 @@ class Stockland_XLSX {
 	 * Data is decoded one Excel row at a time; callers decide when to stop.
 	 *
 	 * @param string $sheet Worksheet name.
-	 * @param int    $max_physical_rows Maximum physical row nodes to inspect.
 	 * @return Generator<int, array> Worksheet rows with physical row numbers.
 	 * @throws Exception When the reader, worksheet or row exceeds validation limits.
 	 */
-	public function stream_rows( $sheet, $max_physical_rows = null ) {
-		$max_physical_rows = null === $max_physical_rows ? self::max_physical_rows() : min( (int) $max_physical_rows, self::max_physical_rows() );
+	public function stream_rows( $sheet ) {
 		if ( ! $this->zip || ! class_exists( 'XMLReader' ) ) {
-			throw new Exception( 'This hosting does not provide the required streaming XLSX reader (ZipArchive + XMLReader).' );
+			throw new Exception( 'XLSX streaming requires the ZipArchive and XMLReader PHP extensions.' );
 		}
 		if ( ! isset( $this->sheets[ $sheet ] ) ) {
 			throw new Exception( 'Worksheet not found: ' . esc_html( $sheet ) );
 		}
 		$path = $this->sheets[ $sheet ];
 		$size = $this->entry_size( $path );
-		if ( null !== $size && $size > self::max_sheet_xml_bytes() ) {
-			throw new Exception( 'Worksheet ' . esc_html( $sheet ) . ' exceeds the XLSX uncompressed safety limit. Split the workbook.' );
+		if ( null !== $size && $size > self::max_sheet_xml_bytes( $this->archive_size ) ) {
+			throw new Exception( 'Worksheet ' . esc_html( $sheet ) . ' exceeds the parser ZIP-expansion safety ratio.' );
 		}
 		$stream = $this->zip->getStream( $path );
 		if ( false === $stream ) {
@@ -405,7 +393,7 @@ class Stockland_XLSX {
 		$temp_xml = '';
 		try {
 			// XMLReader::fromStream() is not available on every supported runtime;
-			// retain the disk-backed fallback for shared hosts with an older PHP build.
+			// retain the disk-backed fallback for supported runtimes with an older PHP build.
 			// XMLReader build. The fallback remains streaming and does not materialize
 			// the worksheet XML in PHP memory.
 			if ( method_exists( 'XMLReader', 'fromStream' ) ) {
@@ -413,7 +401,7 @@ class Stockland_XLSX {
 			} else {
 				$temp_xml = tempnam( sys_get_temp_dir(), 'sl_xlsx_' );
 				if ( ! $temp_xml ) {
-					throw new Exception( 'Could not create a temporary XLSX worksheet file on this host.' );
+					throw new Exception( 'Could not create a temporary XLSX worksheet file in the PHP temporary directory.' );
 				}
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- XMLReader fallback requires a local file path, so worksheet XML is streamed to a temporary file.
 				$out = fopen( $temp_xml, 'wb' );
@@ -428,14 +416,10 @@ class Stockland_XLSX {
 					throw new Exception( 'Could not initialize the XML worksheet reader.' );
 				}
 			}
-			$nodes = 0;
 			while ( $reader->read() ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader's native API exposes the documented nodeType/localName properties.
 				if ( XMLReader::ELEMENT !== $reader->nodeType || 'row' !== $reader->localName ) {
 					continue;
-				}
-				if ( ++$nodes > $max_physical_rows ) {
-					throw new Exception( 'Worksheet ' . esc_html( $sheet ) . ' exceeds the physical row safety limit. Split the workbook.' );
 				}
 				$row_number = (int) $reader->getAttribute( 'r' );
 				$raw        = $reader->readOuterXml();

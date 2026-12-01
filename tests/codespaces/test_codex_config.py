@@ -19,17 +19,17 @@ class CodexConfigurationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("one thread", result.stdout)
 
-    def test_devcontainer_uses_requested_16gb_machine_profile(self) -> None:
+    def test_devcontainer_does_not_prescribe_machine_capacity(self) -> None:
         config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
-        self.assertEqual(config.get("hostRequirements"), {
-            "cpus": 4, "memory": "16gb"
-        })
+        self.assertNotIn("hostRequirements", config)
+        self.assertEqual(config["name"], "Stockland Ethiopia ERP — engineering environment")
 
     def test_stockland_delivery_skill_is_present(self) -> None:
         skill = (ROOT / ".agents/skills/stockland-erp-delivery/SKILL.md").read_text()
         self.assertTrue(skill.startswith("---\nname: stockland-erp-delivery\n"))
-        self.assertIn("one complete, production-grade Stockland WordPress ERP/PWA", skill)
-        self.assertIn("49 legacy", skill)
+        self.assertIn("16.2.18", skill)
+        self.assertIn("platform-independent", skill)
+        self.assertIn("Branch Manager", skill)
 
     def test_copilot_free_extensions_are_configured(self) -> None:
         config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())

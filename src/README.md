@@ -1,31 +1,32 @@
 # Stockland ERP application source
 
-The editable WordPress app is materialized at src/stockland-erp-app/ from the verified 16.2.13 operational baseline. This is the actual Stockland ERP plugin, not a demo, tutorial or replacement application.
+This directory contains the editable runtime source of the existing Stockland Ethiopia ERP 16.2.18 WordPress application. It is the real ERP plugin, not a demo, sample application or a separate replacement product.
 
-## Exact source identity
+## Source lineage and integrity
 
-- Archive: STOCKLAND_ERP_16.2.13_WORDPRESS_INSTALLER (1).zip
-- SHA-256: 74e3205d0b42151997dc356c29b09204688accee817c17a013a70cf90be04c13
-- Size: 2,188,684 bytes
-- Inventory: 113 ZIP entries, 80 PHP files
-- Plugin entry: src/stockland-erp-app/stockland-inventory.php
+- The editable source tree was originally materialized from the verified 16.2.13 operational source package, with its per-file source intake manifest retained as lineage evidence.
+- The application was subsequently advanced through cumulative delivery work to the existing 16.2.18 product line; consult the exact canonical delivery branch and commit history for the current source identity.
+- The Owner-verified 16.2.18 installer remains a separate immutable reference artifact recorded in root `AGENTS.md`. Do not overwrite it or change its checksum.
+- Plugin entry: `src/stockland-erp-app/stockland-inventory.php`.
 
-16.2.13 is the operational/upgrade baseline. 16.2.15 is a review candidate only and is not copied over this source. 16.1.95 remains the protected rollback/reference package.
+The original 16.2.13 source package is historical lineage evidence. It is not a direction to reset the product to 16.2.13, to build a 16.2.15 candidate, or to replace the current 16.2.18 product.
 
-## First launch
+## Platform-independent product architecture
 
-Codespaces post-create runs the pinned archive verifier, extracts both packages to /tmp/stockland-candidate-packages, then runs scripts/codespaces/bootstrap_project_source.sh. The importer compares every staged file with the intake report SHA-256 manifest and writes provenance to src/.stockland-erp-app.source.json.
+The ERP is not designed around a particular hosting vendor, domain, shared-host quota, Codespaces allowance, container shape, PHP capacity profile, scheduler provider, or free-tier limit. Paid production infrastructure is acceptable and is selected independently by the Owner.
 
-On rebuild, a marked source directory is preserved without overwrite. An existing unmarked directory is never removed or replaced; the importer stops for manual inspection/backup. For an already-running Codespace, sync the branch and run:
+The application should use the resources made available by its deployment. Do not add arbitrary product-level upload, file-size, or total import-row caps. Use server-side queues/workers/schedulers through replaceable adapters. No external provider or WordPress pseudo-cron is mandatory.
 
-    bash scripts/codespaces/bootstrap_project_source.sh
+Large imports require durable staging, incremental parsing, resumable jobs, idempotent retries, bounded database transaction units, and measurable resource usage. The current preview/reconciliation path still materializes validated rows and intermediate collections in PHP memory; it is not yet an effectively unbounded streaming pipeline. Do not claim otherwise until the next incremental parse-to-staging/worker work is implemented and tested.
 
-If package intake is missing, run:
+## Business invariants
 
-    python scripts/codespaces/verify_candidate_archives.py --report artifacts/codespaces/package-intake.json --extract-root /tmp/stockland-candidate-packages
+Preserve the five existing Stockland locations, Product Master/SKU identity, Central/User Warehouse Management, retail and wholesale POS, Daily POS, Receiving/New Arrival, inventory movements, procurement, AP/AR, accounting/GL/PLEDGER, HR/payroll, reports, user/role/location scope and audit history.
 
-## Work rules
+Daily POS, Product Master and Receiving/New Arrival stay separate workflows. Branch Manager release remains the final business approval for Daily POS. Upload/preview is not approval. Preserve reconciliation, duplicate detection, exactly-once posting, locks, maker/checker and immutable financial/stock history.
 
-Edit PHP, JavaScript, CSS, templates and other runtime assets in src/stockland-erp-app/. Do not edit the temporary extraction or the disposable WordPress container copy as canonical source. Before the first behavior fix, commit the complete verified source tree and provenance marker as a separate source-intake commit. Keep the original .13/.15 ZIPs unchanged. Package only from a reviewed canonical source commit using the approved builder. Import does not certify runtime acceptance or production readiness.
+## Engineering rules
 
-Read AGENTS.md and the Stockland ERP delivery skill for the controlling engineering and data safeguards.
+Read root `AGENTS.md` and the platform-independent architecture decision before source edits. Keep work on isolated branches/PRs. Use synthetic data in disposable QA only. Do not use the production site or production records for tests. Preserve existing schema/data compatibility; do not introduce destructive changes or statutory rules without the documented evidence/approval.
+
+Run relevant PHP/JS/static/security checks, database compatibility and business workflow regressions on the exact branch commit. Report exact command, commit, test results and any remaining limits. A passing source check is not production acceptance.

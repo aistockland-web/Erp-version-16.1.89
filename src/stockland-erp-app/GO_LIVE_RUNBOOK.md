@@ -4,7 +4,7 @@
 
 ## Before installing
 1. Take a full backup (files + database) and confirm it restores. Existing sites: note current table counts.
-2. Confirm PHP 8.3/8.4, HTTPS, and upload limits of at least 8 MB. Deactivate any older Stockland plugin copy first; do not delete data.
+2. Confirm the supported PHP/database versions, required PHP extensions, HTTPS, writable storage, and the actual runtime resources available to the deployment. The ERP follows the configured server upload allowance and does not require a fixed 8 MB minimum or a particular host. Deactivate any older Stockland plugin copy first; do not delete data.
 
 ## Install
 1. Upload the ZIP (Plugins → Add New → Upload) and activate on the existing Stockland instance. Fresh Stockland installs create and verify the 49-table operational baseline (29 Core/Operations, 16 Accounting/Procurement, four legacy HR/payroll tables). The 37-table HR lifecycle extension is separate and remains pending by default.
@@ -26,6 +26,6 @@ Restore the backup. Deactivating the plugin leaves all data in place.
 ## Separation of duties (by design)
 Preparers cannot approve their own payments/invoices; the Owner does not prepare customer invoices. Use distinct users per role.
 
-## Host requirements checked before go-live
+## Runtime compatibility and capacity
 
-`live_ready` stays false until the web host allows spreadsheet uploads: PHP `upload_max_filesize` and `post_max_size` must both be at least 8 MB (recommended 16 MB and 20 MB), and PHP 8.3 or newer with MariaDB 10.6+ or MySQL 8.0+. Change them in `php.ini` or the hosting panel, then reload System Control.
+The ERP does not require a named hosting provider, a shared-host plan, or a fixed upload/memory/time quota. System Control reports the actual PHP, database, extension, upload, memory, and execution-time configuration. The effective upload allowance is determined by the active WordPress/PHP/server settings; the application does not impose a lower fixed file-size or total-row cap. The deployment operator chooses and sizes the production environment. Configure durable storage, backups, database capacity, and server-side workers/scheduling appropriate to expected workload. For large imports, use resumable staged processing and bounded database transactions; never bypass source reconciliation or Branch Manager release.

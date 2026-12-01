@@ -102,7 +102,7 @@ require_once STOCKLAND_PLUGIN_DIR . 'includes/rest/class-rest-sop-library.php';
  * Activation only initializes a lightweight setup state. The protected administrator
  * setup path then creates/upgrades the ERP schema in bounded batches, verifies every
  * required table, and finalizes settings/roles. This avoids long activation requests
- * on constrained shared hosting.
+ * while keeping activation safe and resumable across deployment environments.
  */
 register_activation_hook(
 	__FILE__,

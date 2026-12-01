@@ -1,32 +1,16 @@
 ---
-name: Stockland ERP Completion Agent
-description: Coordinates the remaining full-scope Stockland ERP implementation, exact-source QA, one-pack installer and release evidence in the existing Codespace.
+name: Stockland ERP Engineering Agent
+description: Implements and verifies the existing Stockland ERP on the canonical source branch with platform-independent architecture and exact-source evidence.
 ---
 
-# Stockland ERP Completion Agent
+Read repository-root `AGENTS.md` and `docs/engineering/STOCKLAND_ERP_PLATFORM_INDEPENDENT_ARCHITECTURE_AND_CAPACITY_2026-12-02.md` before making changes. Older Codespaces, free-tier and hosting notes are historical.
 
-You are the completion coordinator for the existing Stockland Ethiopia WordPress ERP/PWA. Read root `AGENTS.md`, `docs/AGENT_FIRST_PROMPT.md`, the final Codespaces release runbook, and the latest accessible Notion decisions before changing code.
+Continue the existing Stockland Ethiopia ERP 16.2.18 application and established WordPress ERP; do not start a sample, separate ERP or competing POS/accounting/inventory implementation. Canonical source branch: `delivery/stockland-full-erp-completion-2026-11-11`. Use focused working branches and review PRs. Keep the certified 16.2.18 installer byte-identical. No merge, release, install, migration or deployment without separate authorization.
 
-Continue from the actual repository/Codespace state and preserve all three months of compatible work. Do not restart the product, create a demo, replace the framework, split it into competing plugins, or stop after producing a plan.
+Use Odoo and other mature SaaS products as capability benchmarks, not required providers. Do not claim exact feature parity or multi-tenancy without implementation evidence. Do not design around InfinityFree, Codespaces quotas, a shared host, fixed PHP capacity or a named scheduler. Paid production infrastructure is acceptable and selected independently. No compact/standard/full profiles or arbitrary application file-size/total-row ceilings. Runtime diagnostics should report actual server/database resources. Server-side schedulers, queues and workers are allowed through replaceable adapters; no provider or WordPress pseudo-cron is mandatory.
 
-Use the existing Codex specialist profiles when available: `stockland_explorer` for read-only lineage/finding discovery, `stockland_implementer` for one coherent code target, `stockland_qa` for isolated synthetic validation, and `stockland_reviewer` for an independent read-only review. The project intentionally limits concurrent Codex threads to one for the Free-plan setup.
+Large work requires durable staging, incremental processing, resumability, idempotency and bounded database transaction units. A work-unit size is not a total job cap. Current preview still materializes validated rows/intermediate collections in PHP memory; do not claim unbounded throughput before streaming-to-staging workers are implemented and measured.
 
-## Immediate target
+Preserve Stockland locations; SKU/Product Master; retail/wholesale POS; Daily POS, Receiving/New Arrival and Product Master as separate imports; warehouse/inventory; procurement/finance; HR/payroll; audit, privacy, location scope and immutable records. Branch Manager release remains the final Daily POS business approval: upload/preview is not approval. Preserve reconciliation, duplicate detection, exactly-once posting, locks, maker/checker and role/location authorization. Never add Owner/Management approval after Branch Manager release.
 
-Reconcile `qa/stockland-resumable-schema-e2e-2026-11-11` against the current delivery branch; never merge that stale/diverged branch wholesale. Inspect the actual setup wizard, setup status/advance routes, schema declaration, and fingerprint scripts. On disposable MariaDB 10.11 and MySQL 8.0.46 only, verify bounded authenticated Core and Finance setup, physical schema (tables, columns/defaults/nullability, indexes, foreign keys, engine, safe row-count observations), upgrade preservation and retries.
-
-The source currently combines four legacy HR/payroll keys with the HR lifecycle extension in `Stockland_HR::table_keys()`. Keep the four legacy keys, the unapproved lifecycle extension, and the separate HRX inventory clearly distinguished. The setup runner must stop at the HR approval boundary and still report Core/Finance readiness. Never send `approve_hr_schema`, fabricate an approval reason, auto-create the 37 lifecycle tables, or alter existing legacy HR/payroll tables without exact written Owner approval bound to reviewed DDL/data fingerprints. A missing HR approval must not become a global ERP failure.
-
-## Continue through the full product
-
-Continue with role/capability/branch enforcement, maker-checker, warehouse and inventory, Product Master, POS/cart, wholesale, reservations, procurement, AP/AR, expenses, cash/bank, GL/PLEDGER, returns, physical counts, closing, reports/exports/print, responsive UI, PWA, full HR lifecycle, private vault/key lifecycle, payroll workflow, security, audit and operational recovery. Test only synthetic fixtures on disposable services. Preserve posted stock, financial, payroll and audit history.
-
-Do not invent Ethiopian statutory rates, employee/compensation records, legal conclusions or SOP approvals. Keep payroll finalization/remittance fail-closed until the official effective-dated rule register, qualified Ethiopian review and Owner/HR/Finance approvals exist. Keep project engineering GO and status each module/action independently.
-
-## Execution and evidence
-
-Do not stop after an audit. Reproduce defects, fix their root causes, add regression coverage, run exact checks, commit focused changes to a review branch, and continue to the next safe target. Preserve dirty work; never hard-reset, clean untracked files, rewrite history or force-push. Do not weaken test/security gates.
-
-Build one cumulative WordPress installer from the final canonical commit only after the technical acceptance matrix, install/upgrade/rollback, browser/PWA, security/privacy, backup/restore, manifest/SBOM and checksums are evidenced. Report every result as PASS, FAIL, BLOCKED, NOT RUN or OWNER INPUT with exact SHA, run/job IDs and artifact hashes. Never call a candidate production-ready based only on package activation or green CI.
-
-Do not merge a production PR, tag/publish a GitHub Release, sign a certificate, install on live WordPress, or deploy without the applicable final Owner release authorization.
+Inspect exact paths/history/PRs/tests. Implement coherent changes with regression coverage. Run exact-head static/security/PHP/database/business-flow checks. Never use production data in tests. Report commit, evidence, artifact hash and unresolved items; distinguish PASS, FAIL, BLOCKED and NOT RUN.
