@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Stockland's optional, free-plan local Codex project configuration."""
+"""Validate Stockland's local agent and engineering workspace configuration."""
 from __future__ import annotations
 
 import argparse
@@ -42,7 +42,7 @@ def main() -> int:
     if config.get("plugins") != expected_plugin:
         fail("only the explicitly enabled, pinned Superpowers plugin is allowed")
     if config.get("mcp_servers"):
-        fail("external MCP servers are excluded from the Free baseline")
+        fail("project-level MCP configuration must be reviewed explicitly before use")
 
     try:
         marketplace = __import__("json").loads(marketplace_path.read_text(encoding="utf-8"))
@@ -74,9 +74,8 @@ def main() -> int:
         devcontainer = __import__("json").loads(devcontainer_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         fail(f"Dev Container JSON cannot be parsed: {exc}")
-    host = devcontainer.get("hostRequirements", {})
-    if host != {"cpus": 4, "memory": "16gb"}:
-        fail(f"Dev Container must request the Owner's 4-core/16-GB profile without imposing a disk size, found {host!r}")
+    if "hostRequirements" in devcontainer:
+        fail("repository must not prescribe a fixed Codespaces CPU, memory, or storage profile")
     extensions = devcontainer.get("customizations", {}).get("vscode", {}).get("extensions", [])
     for extension in ("GitHub.copilot", "GitHub.copilot-chat"):
         if extension not in extensions:
@@ -88,7 +87,7 @@ def main() -> int:
         fail(f"Stockland delivery skill is missing: {exc}")
     if not skill.startswith("---\nname: stockland-erp-delivery\n"):
         fail("Stockland delivery skill frontmatter is invalid")
-    for required in ("16.2.13", "16.2.15", "16.1.95", "49 legacy", "POS", "payroll"):
+    for required in ("16.2.18", "platform-independent", "POS", "payroll"):
         if required.casefold() not in skill.casefold():
             fail(f"Stockland delivery skill is missing required project scope: {required}")
 
@@ -112,9 +111,9 @@ def main() -> int:
     if "codex login --device-auth" not in script:
         fail("ChatGPT device authentication instruction is missing")
 
-    print("PASS project config and four scoped agent profiles; one thread; pinned optional MIT Superpowers plugin; no external MCP or API keys.")
+    print("PASS project config and four scoped agent profiles; one configured CLI thread; pinned optional MIT Superpowers plugin; no API keys.")
     print("PASS optional CLI installer is pinned and uses ChatGPT device authentication.")
-    print("PASS 4-core/16-GB Codespaces profile with account-selected disk size, Copilot Free extensions, Stockland delivery skill and Copilot instructions.")
+    print("PASS engineering workspace leaves CPU, memory and storage sizing to the selected environment; Copilot extensions, Stockland delivery skill and Copilot instructions are present.")
     return 0
 
 
