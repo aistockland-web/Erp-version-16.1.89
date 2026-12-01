@@ -11,7 +11,7 @@ Read repository-root `AGENTS.md` and `docs/engineering/STOCKLAND_ERP_PLATFORM_IN
 
 The active product is the existing Stockland Ethiopia ERP 16.2.18 application. Canonical source branch: `delivery/stockland-full-erp-completion-2026-11-11`. The verified 16.2.18 reference installer is immutable. Implement reviewable changes in isolated branches/PRs. Do not merge, release, install, migrate or deploy without separate authorization.
 
-## Platform-independent product architecture
+## platform-independent product architecture
 
 Build a complete standard ERP with capability and operational maturity comparable to established SaaS ERPs such as Odoo. These are benchmarks, not dependencies. Do not claim exact parity or multi-tenancy unless implemented and tested.
 
