@@ -112,11 +112,34 @@ class IntelligentLayerInstallerContract(unittest.TestCase):
     def test_worker_uses_only_two_live_read_operations_and_keeps_intake_disabled(self) -> None:
         workflow = self.bundle["src/workflow.js"].decode("utf-8")
         entry = self.bundle["src/index.js"].decode("utf-8")
+        security = self.bundle["src/security.js"].decode("utf-8")
         self.assertIn("ERP_REPORT_READ", workflow)
         self.assertIn("ERP_INVENTORY_SUMMARY_READ", workflow)
         self.assertIn("WAITING_FOR_ERP_BRIDGE", workflow)
-        self.assertIn("INTAKE_VALIDATE", entry + workflow)
-        self.assertNotRegex(workflow, r"(?i)\b(?:INSERT|UPDATE|DELETE)\s+INTO\s+wp_")
+
+        allowlist_match = re.search(
+            r"const allowedOperations = new Set\(\[(.*?)\]\);",
+            security,
+            re.S,
+        )
+        self.assertIsNotNone(allowlist_match)
+        allowed_operations = set(re.findall(r'"([A-Z_]+)"', allowlist_match.group(1)))
+        self.assertEqual(
+            allowed_operations,
+            {
+                "INTAKE_VALIDATE",
+                "ERP_REPORT_READ",
+                "ERP_INVENTORY_SUMMARY_READ",
+                "RECONCILIATION_SCAN",
+            },
+        )
+        self.assertNotIn("INTAKE_VALIDATE", workflow)
+        self.assertNotIn("RECONCILIATION_SCAN", workflow)
+        self.assertIn(
+            'if (operation !== "ERP_REPORT_READ" && !isInventoryRead)',
+            workflow,
+        )
+        self.assertNotRegex(workflow + entry, r"(?i)\b(?:INSERT|UPDATE|DELETE)\s+INTO\s+wp_")
         self.assertNotIn("mysql.createConnection", workflow + entry)
 
     def test_package_is_private_source_not_a_direct_provider_client(self) -> None:
