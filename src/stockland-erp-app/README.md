@@ -20,7 +20,7 @@ One WordPress plugin, one upload, one activation for the existing single-company
 
 ## Host requirements
 
-PHP 8.3 or 8.4 with `mysqli`, `zip`, `xmlreader`; MySQL 8 or MariaDB 10.6+ with CREATE/ALTER privileges; HTTPS; `upload_max_filesize` and `post_max_size` of at least 8 MB (health check reports this). See `GO_LIVE_RUNBOOK.md`.
+PHP 8.3 or 8.4 with `mysqli`, `zip`, and `xmlreader`; MySQL 8 or MariaDB 10.6+ with the required database privileges; and HTTPS. File upload size follows the active PHP/WordPress/server configuration; the ERP does not impose an 8 MB product quota or require a specific hosting provider. See `GO_LIVE_RUNBOOK.md`.
 
 ## Items only your organisation can supply
 
