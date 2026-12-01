@@ -1,4 +1,4 @@
-# Stockland ERP — Cloudflare Free-Plan Architecture & 16.2.18 Environment
+> **SUPERSEDED — 2 DECEMBER 2026 OWNER DECISION.** This Cloudflare Free-plan record is historical only. Stockland ERP has no required Cloudflare Worker, DNS, tunnel, WAF, R2, D1, KV, Queue, or provider-specific runtime dependency. Any future external provider is optional and replaceable. Do not use this file as the canonical deployment architecture.\n\n# Stockland ERP — Cloudflare Free-Plan Architecture & 16.2.18 Environment
 
 **Date:** 14 November 2026  
 **Canonical application:** Stockland Ethiopia ERP / WordPress plugin 16.2.18  
