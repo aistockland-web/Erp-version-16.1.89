@@ -696,3 +696,53 @@ The Agent and Technology layer is now an explicit part of the **same one-pack 16
 - Live host support, production credentials, Cloudflare resource provisioning and secrets remain OWNER INPUT. No external provider/model spend, Gmail/Drive access, production data, generic SQL/CRUD, business writes, installer rebuild, merge, formal release, install or deployment.
 
 **Scope is CI/test/SBOM provenance only.** Daily POS, Product Master and Receiving remain separate; Branch Manager remains the sole Daily POS release approver. WordPress/PHP/MySQL remains the only ERP system of record.
+
+## Execution update — 1 December 2026: signed-query hardening and refreshed infrastructure inventory
+
+### Refreshed repository state
+- PR [#164](https://github.com/aistockland-web/Erp-version-16.1.89/pull/164) is still **OPEN and Draft** (confirmed by an `is:open` PR search); it remains unmerged.
+- Dedicated work branch HEAD after the focused QA change: `af07289235a9d7238f422edb80e553ef4bb93ea6`.
+- Canonical delivery branch HEAD: `471bfc55a4100b2b3fe330de305c50e3f3941515`.
+- Merge base: `2fec5bae0af45180e57e93965405c117e0114710`; current comparison: **102 commits ahead / 10 behind**. Do not merge, rebase or copy canonical installer bytes into this work branch.
+- The immutable Owner reference remains artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. No installer file, manifest, checksum sidecar or release artifact was changed or rebuilt by this target.
+
+### Focused source change
+- Commit `af07289235a9d7238f422edb80e553ef4bb93ea6` changes only `ci/qa/agent_bridge_integration.php`.
+- Added signed synthetic negative cases for an unsupported query key and a non-scalar query value. Both must be rejected with HTTP 400 before any report is returned.
+- No WordPress runtime PHP, Worker source, database schema, business workflow, installer or production environment was modified by this commit.
+
+### Exact-head CI evidence and status
+The following successful runs were read in full on the immediately preceding code head `f951698e8a6e2288237eb87bf5f3467e5a498efd`; they are useful regression evidence but are **not** a pass for the later test-only commit:
+- [Runtime/security run #46587681703](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46587681703) — **PASS** on PHP 8.3 and 8.4; lint, secret scan, CSS consistency, pipeline-failure propagation and planted-secret negative controls passed.
+- [Fail-closed security run #46587681699](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46587681699) — **PASS** on PHP 8.3 and 8.4; security scans, pipefail negative controls and planted-secret rejection passed.
+- [Disposable WordPress bridge E2E run #46587681758](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46587681758) — **PASS**, all four matrix jobs completed: MariaDB 10.11 and MySQL 8.0 × PHP 8.3 and 8.4. The signed bridge integration, local Application Password Basic authentication, location isolation, aggregate-only response, HMAC parity and nonce cleanup all passed. The initial local-server readiness probe emitted connection-refused messages before the server started; the final integration step passed in every matrix lane.
+- No failed job existed in those three polled runs, so there was no failure log/root-cause repair to perform for that snapshot.
+
+For the current work HEAD `af07289235a9d7238f422edb80e553ef4bb93ea6`, the GitHub connector returned no PR-triggered workflow records and the combined commit-status query returned no status entries. Therefore the new unsupported/non-scalar query regression cases and the current-head Intelligent Layer, master-installer WordPress/PHP, PHP 8.3/8.4 security and disposable bridge E2E workflows are **NOT VERIFIED** on this exact SHA. Do not carry the preceding-head PASS labels forward. No current-head failed job was available to inspect.
+
+### Security implementation review
+- PHP and Worker sign the same ordered fields: uppercase method, exact request path, sorted RFC3986 query string, timestamp, nonce, idempotency key and SHA-256 body hash. Shared PHP/JavaScript test vectors cover both retail and inventory routes.
+- WordPress replay prevention uses a SHA-256 nonce-derived unique option name and atomic `add_option(..., false)` insertion (non-autoloaded). Expired options are removed in a bounded batch of 100; the disposable test creates 102 expired entries and proves the remaining two are removed by the next request.
+- Worker-side pruning is bounded to 500 expired request nonces and 100 old workflow rows per invocation. D1 workflow metadata retention is 30 days. Wrangler Workflow instance retention is configured to one day on success and three days on error.
+- The ERP bridge step uses two retries, a 10-second exponential delay and a 30-second timeout. Only temporary 429/5xx and thrown network failures retry; authorization failures and invalid responses terminate.
+- The local disposable WordPress integration creates and deletes its own Application Password and sends an actual loopback HTTP Basic-auth request. This proves the disposable WordPress path, not the real shared-host path. Support for authenticated HTTPS server-to-server requests and Authorization-header forwarding remains **OWNER INPUT**.
+- The custom `stockland_use_agent_bridge` capability is not assigned to any existing role by default. Company-wide Owner, Management and Auditor profiles are denied for this branch-scoped service identity.
+
+### Refreshed Cloudflare read-only inventory — 1 December 2026
+The connected Cloudflare account was read without creating or changing resources:
+- Only the existing Worker script `erp` is present; it is asset-backed, has no modules, and reports a blank deployment ID. It was not edited.
+- D1 databases: **0**. Workflows: **0**. KV namespaces: **0**. Queues: **0**. Durable Object namespaces: **0**.
+- The R2 list endpoint returned HTTP 403 / error 10042 (“Please enable R2 through the Cloudflare Dashboard”), consistent with R2 not being enabled. No R2 action was taken.
+- Current Cloudflare documentation lists D1 Workers Free allowances of 5 million rows read/day, 100,000 rows written/day, 5 GB total storage and 10 databases. References: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workflows retry documentation](https://developers.cloudflare.com/workflows/build/sleeping-and-retrying/).
+- No D1, Workflow, secret, KV, Queue, Durable Object, R2, DNS or deployment resource was provisioned. Recheck current inventory and plan limits immediately before any future provisioning.
+
+### Owner-only prerequisites and next safe boundary
+- Owner must create a dedicated WordPress service user, give it an active Stockland ERP profile and only the intended branch/warehouse scope, and individually assign `stockland_use_agent_bridge`.
+- Owner must create/revoke its WordPress Application Password and provision matching, separate inbound `AUTH_SECRET`, outbound `ERP_BRIDGE_HMAC_SECRET` and WordPress `STOCKLAND_AGENT_BRIDGE_SECRET` through protected configuration/secret stores. None is present in source.
+- Owner must confirm the actual hosting path supports authenticated HTTPS server-to-server REST requests; do not bypass provider security controls.
+- Document intake remains **BLOCKED / OWNER INPUT** until approved Gmail and Drive connector scopes, an explicit destination, private encrypted storage and ERP source-audit controls are available. No mailbox or Drive content was accessed. The available connector inventory exposes Gmail but no Drive connector; Gmail was not used without approved scope.
+- When exact-head read-only bridge gates are verified, proceed to one intake connector and one existing staging path at a time. Daily POS, Product Master and Receiving remain distinct. The assigned Branch Manager remains the final and sole Daily POS release approver.
+- WordPress/PHP/MySQL remains the only ERP system of record. Agents may read, validate, stage, explain, reconcile and recommend; they cannot approve or post POS, receiving, stock movement, transfers, adjustments, journals, payroll, payments or payouts. D1 stores only opaque execution metadata. No PII, HR/payroll data, real business transactions, external model spend, production credentials, merge, formal release, installation or deployment is permitted by this target.
+
+### Notion execution record
+The prior attempt to create a new Notion page was rejected because the workspace had reached its free block limit. A targeted update to the existing Stockland Cloudflare/16.2.18 Notion page subsequently succeeded and records the exact-head checkpoint, the owner-only prerequisites and the refreshed Cloudflare inventory. No new page was created.
