@@ -25,7 +25,7 @@
     },
     "source_patch_sha256": "8c13190bb838a39b2d74f69a372d44c73d1f560616642ce1a36ecf27d7edcdde",
     "fresh_install_ddl_patch_sha256": "104b9b28bb20105dc282b11c17982633c5ff5b8e1d34a299f1adc29bec608fbc",
-    "canonical_source_commit": "c32f2b973fe3a33688bb15acdf0c90300c5992a1",
+    "canonical_source_commit": "471bfc55a4100b2b3fe330de305c50e3f3941515",
     "github_release_id": null,
     "provenance_note": "The canonical editable source is maintained in the repository. canonical_source_commit records the exact Git checkout used for this build (the pull-request merge commit in PR verification). The one-pack installer is deterministically generated from that checkout; CI records the workflow run, artifact ID and independently verifiable SHA-256. A GitHub Release/tag is not claimed unless a release ID is separately recorded."
   },
@@ -81,7 +81,7 @@
       {
         "path": "SBOM.spdx.json",
         "bytes": 70338,
-        "sha256": "d39749d7ad12d159fdc307d109dd08f90eb2b305b3638a920a92079fd8e0926a"
+        "sha256": "59bcf855be230239008e341f7072c2e3d61e0ef92caa4c8022bd629957884c73"
       },
       {
         "path": "assets/admin-setup.js",
@@ -285,8 +285,8 @@
       },
       {
         "path": "includes/class-stockland-csv.php",
-        "bytes": 5819,
-        "sha256": "15a354625f065562289fccec73f163789beb8817a4331ea2b856d3193dcad527"
+        "bytes": 6489,
+        "sha256": "dfa93db7069dab6482476e9c95eeda6e33a23b0bd4ccec5ec91234f6416f9bbd"
       },
       {
         "path": "includes/class-stockland-db.php",
@@ -420,8 +420,8 @@
       },
       {
         "path": "includes/class-stockland-xlsx.php",
-        "bytes": 18926,
-        "sha256": "785159f3d41e091484bb154ca76a169d3aacb24880ee4db48e2f43de7f5fa005"
+        "bytes": 19889,
+        "sha256": "ca5737ec17ab5b30a2776428a02fb4d1eb1c3c24139cb7b63b9ecc787c5f6f53"
       },
       {
         "path": "includes/rest/class-rest-accounting.php",
@@ -430,8 +430,8 @@
       },
       {
         "path": "includes/rest/class-rest-app.php",
-        "bytes": 258219,
-        "sha256": "9e5248f0eb84d6230ad1b525c878199fcaf858632e148ee950dcd96f585bbf8f"
+        "bytes": 258227,
+        "sha256": "f0955cd4a5fc92a1a79e762acdc3f961a1f1df7a7b390182a89a3fa9c1633308"
       },
       {
         "path": "includes/rest/class-rest-calendar.php",
@@ -460,8 +460,8 @@
       },
       {
         "path": "includes/rest/class-rest-import-v16.php",
-        "bytes": 171596,
-        "sha256": "5db29677452d1f3676903aa80c8133df551860ef571a402271bcce05d03ac4c2"
+        "bytes": 171888,
+        "sha256": "d3c255e97f5ddd4418c7d94498ab5ce9029dce5b598b883ae00689969adb1406"
       },
       {
         "path": "includes/rest/class-rest-inventory-report-v16.php",

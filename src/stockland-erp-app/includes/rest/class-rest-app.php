@@ -1189,7 +1189,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 					$n *= 1024; }
 			return (int) $n;
 		};
-		$checks['xlsx_upload_capacity']       = $to_bytes( ini_get( 'upload_max_filesize' ) ) >= Stockland_XLSX::MAX_FILE_BYTES && $to_bytes( ini_get( 'post_max_size' ) ) >= Stockland_XLSX::MAX_FILE_BYTES;
+		$checks['xlsx_upload_capacity']       = $to_bytes( ini_get( 'upload_max_filesize' ) ) >= Stockland_XLSX::max_file_bytes() && $to_bytes( ini_get( 'post_max_size' ) ) >= Stockland_XLSX::max_file_bytes();
 		$checks['xlsx_reader']                = class_exists( 'ZipArchive' ) && class_exists( 'SimpleXMLElement' );
 		$checks['xlsx_streaming_reader']      = class_exists( 'ZipArchive' ) && class_exists( 'XMLReader' );
 		$checks['xlsx_xmlreader_stream']      = ! empty( $diagnostics['runtime_environment']['xml_reader_from_stream'] ) || ( class_exists( 'XMLReader' ) && method_exists( 'XMLReader', 'open' ) ); // PHP 8.3 has no XMLReader::fromStream; the reader's temp-file streaming fallback is supported.
@@ -1397,7 +1397,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 																																					$n *= 1024;
 			}return (int) $n;
 		};
-		$checks['xlsx_upload_capacity']     = $to_bytes( ini_get( 'upload_max_filesize' ) ) >= Stockland_XLSX::MAX_FILE_BYTES && $to_bytes( ini_get( 'post_max_size' ) ) >= Stockland_XLSX::MAX_FILE_BYTES;
+		$checks['xlsx_upload_capacity']     = $to_bytes( ini_get( 'upload_max_filesize' ) ) >= Stockland_XLSX::max_file_bytes() && $to_bytes( ini_get( 'post_max_size' ) ) >= Stockland_XLSX::max_file_bytes();
 
 		$core_expected       = Stockland_Activator::core_table_keys();
 		$accounting_expected = array( 'suppliers', 'customers', 'purchase_orders', 'purchase_order_items', 'purchase_receipts', 'purchase_receipt_items', 'supplier_invoices', 'supplier_invoice_items', 'customer_invoices', 'invoice_items', 'expenses', 'payments', 'payment_allocations', 'gl_accounts', 'gl_journals', 'gl_lines' );
