@@ -1,4 +1,4 @@
-# Stockland Ethiopia ERP — Codespaces environment
+> **HISTORICAL ENGINEERING-WORKSPACE RECORD — NOT A CURRENT PRODUCT OR PRODUCTION DEPLOYMENT REQUIREMENT.** This Codespaces handoff documents an older QA environment and package lineage. The active Owner directive in `AGENTS.md` supersedes its environment choices, quotas and instructions. Do not provision production from this file or treat Codespaces/Cloudflare Free as ERP dependencies.\n\n# Stockland Ethiopia ERP — Codespaces environment
 
 This is the real Stockland ERP engineering workspace, not a sample application. It keeps the existing WordPress plugin and its repository-owned workflows. The .NET Codespaces repository supplied as a reference is not copied into this project.
 
@@ -97,6 +97,6 @@ bash scripts/codespaces/verify_approved_16_2_18.sh all
 
 The helper validates both the outer Actions artifact digest and the inner installer SHA, its 16.2.18 manifest, 124 file hashes, ZIP paths and CRC. It then installs that exact ZIP in the disposable MariaDB 10.11 and MySQL 8.0.46 WordPress Compose sites and runs the existing synthetic ERP workflow suites. It does not connect to the live company database, rebuild the plugin, or alter the original approved package. The canonical `scripts/release/verify_master_installer.sh` and the existing package-build/release workflow are left unchanged; the Compose-specific host check and installation sequence live only in `scripts/codespaces/verify_approved_16_2_18.sh`.
 
-## Cloudflare Free plan
+## Superseded Cloudflare Free-plan record
 
-See [Cloudflare Free-plan architecture and account inventory](CLOUDFLARE_FREE_PLAN.md). The connected account currently has one asset-only Worker named `erp`, with no bindings, custom domains, DNS zones, Pages projects, D1, KV, Queues or Durable Objects. R2 is not enabled yet. A production domain/zone must be added and delegated to this account before DNS proxy, zone-level WAF, cache or SSL settings can be configured for the live WordPress host. Keep WordPress/PHP/MySQL as the ERP transaction system of record; do not replace it with D1 or a Worker.
+This is historical account evidence only. Cloudflare Free is optional and not part of the ERP's required architecture. See the superseded record [here](CLOUDFLARE_FREE_PLAN.md). The connected account currently has one asset-only Worker named `erp`, with no bindings, custom domains, DNS zones, Pages projects, D1, KV, Queues or Durable Objects. R2 is not enabled yet. A production domain/zone must be added and delegated to this account before DNS proxy, zone-level WAF, cache or SSL settings can be configured for the live WordPress host. Keep WordPress/PHP/MySQL as the ERP transaction system of record; do not replace it with D1 or a Worker.
