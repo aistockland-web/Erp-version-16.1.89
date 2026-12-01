@@ -1,4 +1,4 @@
-name: Stockland free-plan Codex configuration checks
+name: Stockland local agent and workspace configuration checks
 
 on:
   push:
@@ -39,12 +39,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: stockland-free-plan-codex-${{ github.event.pull_request.number || github.ref }}
+  group: stockland-agent-workspace-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
-    name: Validate local Codex and Free Codespaces config
+    name: Validate local Codex agents and engineering workspace
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -54,7 +54,7 @@ jobs:
           python-version: "3.12"
       - name: Validate devcontainer JSON
         run: python3 -m json.tool .devcontainer/devcontainer.json >/dev/null
-      - name: Validate TOML, sandbox roles, free Copilot, skill and no plugins or credentials
+      - name: Validate TOML, agent sandbox roles, Copilot extensions, skill and credential policy
         run: python3 scripts/codespaces/validate_codex_config.py
       - name: Run policy regression tests
         run: python3 -m unittest discover -s tests/codespaces -p 'test_codex_config.py' -v
