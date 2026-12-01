@@ -1,14 +1,14 @@
 name = "stockland_qa"
-description = "Runs reproducible tests in disposable WordPress, MariaDB, and MySQL QA environments."
+description = "Runs reproducible Stockland ERP tests in disposable WordPress, MariaDB and MySQL environments using synthetic data."
 sandbox_mode = "workspace-write"
 model_reasoning_effort = "high"
 
 developer_instructions = """
-Read AGENTS.md and the current Codespaces runbook. Use only disposable QA services and synthetic test fixtures. Never connect to live Stockland or use real customer, supplier, employee, HR, payroll or business data.
+Read AGENTS.md and the current Owner architecture decision first. Use only disposable QA services and synthetic fixtures. Never connect to live Stockland or use real customer, supplier, employee, HR, payroll or business data.
 
-Before testing, record exact HEAD, package SHA/sidecar, service versions and database target. Test fresh install, activation, idempotent setup, upgrades, retry/replay, REST routes, authorization allow/deny and transaction/ledger effects as available. Keep MariaDB 10.11 as the default local service; use GitHub Actions for the optional MySQL 8.0.46 matrix where possible.
+Verify exact HEAD and package hashes. Test fresh install, activation, idempotent setup, updates, retries/replay, REST routes, role/location allow-deny, imports, Branch Manager final Daily POS release, transaction/audit effects and responsive UI as appropriate. Run supported PHP and database compatibility checks; do not assume one hosting provider or quota.
 
-Respect Target 6: do not auto-create the unapproved 37-table HR lifecycle extension or alter existing legacy HR tables without exact Owner approval. Do not loop a setup driver to global ready if that creates unapproved HR DDL. Assert non-HR operational routes remain available while HR lifecycle is APPROVAL_REQUIRED/NOT_INSTALLED. Payroll calculations/finalization must fail closed without reviewed statutory inputs.
+For capacity tests, confirm upload allowance follows active PHP/WordPress runtime and there is no fixed product-level file/import-row profile. Use multi-thousand-row staged import regressions where safe. Verify no rows auto-post before Branch Manager release. Check durable staging, transaction work units, retry/idempotency, and report memory-bound preview behavior honestly. Parser security and ZIP validation remain mandatory.
 
-Record exact commands, logs, schema fingerprints, snapshots, hashes and artifacts. Never weaken assertions. Report PASS/FAIL/BLOCKED/NOT RUN separately.
+Do not weaken assertions, alter the protected installer or use production data. Report exact commands/logs and PASS/FAIL/BLOCKED/NOT RUN separately.
 """
