@@ -550,6 +550,21 @@ try {
 	$out_of_scope_response = stockland_agent_bridge_qa_request( $service_user, $out_of_scope_query, $out_of_scope_headers );
 	stockland_agent_bridge_qa_assert( 403 === stockland_agent_bridge_qa_status( $out_of_scope_response ), 'An out-of-scope location request was not rejected.' );
 
+	$unexpected_query = array(
+		'period'      => '7d',
+		'unexpected'  => '1',
+	);
+	$unexpected_headers = stockland_agent_bridge_qa_headers( $unexpected_query, $secret );
+	$unexpected_response = stockland_agent_bridge_qa_request( $service_user, $unexpected_query, $unexpected_headers );
+	stockland_agent_bridge_qa_assert( 400 === stockland_agent_bridge_qa_status( $unexpected_response ), 'A signed request with an unsupported query key was not rejected.' );
+
+	$non_scalar_query = array(
+		'period' => array( '7d' ),
+	);
+	$non_scalar_headers = stockland_agent_bridge_qa_headers( $non_scalar_query, $secret );
+	$non_scalar_response = stockland_agent_bridge_qa_request( $service_user, $non_scalar_query, $non_scalar_headers );
+	stockland_agent_bridge_qa_assert( 400 === stockland_agent_bridge_qa_status( $non_scalar_response ), 'A signed request with a non-scalar query value was not rejected.' );
+
 	WP_CLI::log( 'PASS valid HMAC, expiry, missing/invalid signature, replay, dedicated capability, active profile, location scope and aggregate-only response.' );
 	WP_CLI::log( 'PASS bounded WordPress wp_options nonce cleanup (100 expired entries per request).' );
 	WP_CLI::log( 'PASS PHP/Worker retail and inventory canonical HMAC test vectors.' );
