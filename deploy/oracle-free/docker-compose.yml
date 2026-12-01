@@ -1,6 +1,7 @@
-# Stockland ERP 16.2.18 - server-side stack for an always-on VM (Oracle Cloud Always Free Ampere A1, Ubuntu 24.04, arm64).
-# Everything here runs on the VM's own cron/shell: no shared-host time limits, no pseudo-cron, no request-bound imports.
-# Copy .env.example to .env and fill it on the VM only. Never commit .env.
+# ARCHIVED HISTORICAL EXAMPLE — NOT A CANONICAL ERP DEPLOYMENT.
+# Owner decision 2026-12-02 supersedes Oracle Free, PHP/memory/upload, cron, n8n and Cloudflare assumptions here.
+# This file is retained for historical review only. Do not provision it as the production standard or infer product capacity limits from it.
+# The ERP architecture is platform-independent; the Owner selects the production environment separately.
 name: stockland
 services:
   db:
