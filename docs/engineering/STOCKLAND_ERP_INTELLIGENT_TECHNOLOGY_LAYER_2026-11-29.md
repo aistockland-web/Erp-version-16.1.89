@@ -663,3 +663,36 @@ The Agent and Technology layer is now an explicit part of the **same one-pack 16
 4. D1 migrations remain limited to opaque workflow/idempotency and nonce metadata; no business ledger, stock, finance, payroll, payment or personal record tables.
 5. The WordPress installer E2E continues to install the same single plugin archive and verifies the Agent Configuration Room/read-only bridge while the Worker source remains inert.
 6. The Actions maintenance artifact is distinct from the immutable reference installer; its SHA-256 and artifact ID are recorded without a formal Release or production action.
+
+
+## Execution target — exact-head CI repair after one-pack integration (1 December 2026)
+
+**Status at planning:** IN PROGRESS — two independent exact-head CI defects identified; implementation not yet committed.
+
+### Source checkpoint
+- Repository: `aistockland-web/Erp-version-16.1.89`
+- Canonical delivery branch at inspection: `471bfc55a4100b2b3fe330de305c50e3f3941515`
+- Dedicated work branch opening SHA: `a10e2aa5a7f1e5026d2432eaf130a1f0c5d90528`
+- PR #164 is closed, unmerged and still marked Draft. Its actual head differs from the older recorded `fa23e02e...`.
+- Work branch comparison to current canonical delivery: 99 commits ahead / 10 behind. The ten newer canonical commits include a root installer ZIP and checksum-sidecar change. Do not merge or copy those artifacts into this repair; the immutable Owner reference remains Actions artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`.
+- Notion execution-record update was attempted on the current engineering record but Notion rejected block creation because the workspace reached its free block limit. No Notion content was created or changed. This repository plan is the fallback record for this target.
+
+### Failure evidence and root causes
+- Master-installer WordPress/PHP E2E run [#46423600946](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46423600946) failed in all disposable DB/PHP matrix jobs at `scripts/release/tests/intelligent_layer_package_contract.py`: the test searched for `INTAKE_VALIDATE` in `src/index.js` + `src/workflow.js`, while the dispatcher allowlist correctly declares it in `src/security.js` and the Workflow deliberately leaves it in `WAITING_FOR_ERP_BRIDGE`. This is a stale test assertion, not an enabled intake path.
+- Supply-chain run [#46423601007](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46423601007) failed because `src/stockland-erp-app/SBOM.spdx.json` is stale against exact plugin source bytes. The repository secret/history scan passed.
+- Intelligent Layer [#46423601011](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46423601011), source-only disposable WordPress bridge E2E [#46423601046](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46423601046), PHP 8.3/8.4 runtime/security [#46423600999], and fail-closed security [#46423601076] passed on opening SHA `a10e2aa5...`. They do not substitute for a rerun after the repair.
+
+### Planned changes
+1. Update `scripts/release/tests/intelligent_layer_package_contract.py` to assert the dispatcher allowlist in `src/security.js`, prove only the two implemented scoped read operations enter the ERP bridge, and prove `INTAKE_VALIDATE` and `RECONCILIATION_SCAN` remain staged/fail-closed.
+2. Regenerate `src/stockland-erp-app/SBOM.spdx.json` from the exact plugin source with `scripts/release/generate_sbom.py`; do not hand-edit hashes, modify the release manifest, or alter installer artifacts.
+3. Append the exact repair commit and exact-head verification receipt to this execution plan.
+
+### Acceptance
+- `python3 scripts/release/generate_sbom.py src/stockland-erp-app --check` — PASS.
+- `python3 -m unittest scripts/release/tests/intelligent_layer_package_contract.py` — PASS.
+- Exact final work-branch SHA passes the Intelligent Layer workflow, signed disposable WordPress bridge integration, master-installer WordPress/PHP/database matrix, PHP 8.3/8.4 runtime/security, fail-closed security, and supply-chain SBOM/secret gates.
+- Preserve PHP/Worker canonical HMAC parity, timestamp and nonce replay checks, 100-entry bounded WordPress nonce cleanup, per-user-only bridge capability, active profile and assigned-location scope, aggregate-only response, and disposable Application Password HTTP Basic authentication.
+- Worker retry policy remains bounded (2 retries, exponential delay, 30-second step timeout); D1 retains only opaque execution metadata with bounded nonce/workflow cleanup and 30-day workflow metadata expiry; Workflow retention remains 1 day success / 3 days error.
+- Live host support, production credentials, Cloudflare resource provisioning and secrets remain OWNER INPUT. No external provider/model spend, Gmail/Drive access, production data, generic SQL/CRUD, business writes, installer rebuild, merge, formal release, install or deployment.
+
+**Scope is CI/test/SBOM provenance only.** Daily POS, Product Master and Receiving remain separate; Branch Manager remains the sole Daily POS release approver. WordPress/PHP/MySQL remains the only ERP system of record.
