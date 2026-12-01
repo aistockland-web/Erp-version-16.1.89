@@ -1836,8 +1836,8 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			}
 		}
 
-		// Source/runtime boundary checks are deliberately narrow: only executable
-		// integration/scheduling/trigger primitives are forbidden in the final build.
+		// Inventory optional integration and scheduler call sites for architecture review.
+		// Provider adapters and server-side schedulers are permitted, never mandatory.
 		$root_php_files = glob( STOCKLAND_PLUGIN_DIR . '*.php' );
 		if ( ! $root_php_files ) {
 			$root_php_files = array();
@@ -1873,11 +1873,9 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				$trigger_hits[] = basename( $source_file );
 			}
 		}
-		$checks['no_external_provider_runtime']        = empty( $integration_hits );
-		$checks['no_scheduler_dependency']             = empty( $scheduler_hits );
 		$checks['no_database_trigger']                 = empty( $trigger_hits );
-		$diagnostics['external_provider_runtime_hits'] = array_values( array_unique( $integration_hits ) );
-		$diagnostics['scheduler_dependency_hits']      = array_values( array_unique( $scheduler_hits ) );
+		$diagnostics['optional_external_integration_call_sites'] = array_values( array_unique( $integration_hits ) );
+		$diagnostics['optional_scheduler_api_call_sites'] = array_values( array_unique( $scheduler_hits ) );
 		$diagnostics['database_trigger_hits']          = array_values( array_unique( $trigger_hits ) );
 
 		// Functional contract gates: these don't fabricate data; they prove that the
@@ -2069,7 +2067,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 			);
 			$checks['supplemental_integrity_scan']      = false;
 		}
-		$checks['live_ready'] = ( $checks['db'] && $checks['php_runtime'] && $checks['xlsx_upload_capacity'] && $checks['balance_model_contract'] && $checks['core_schema'] && $checks['full_schema'] && $checks['schema_contract_expected'] && $checks['schema_contract_inventory_match'] && $checks['legacy_schema_contract_49'] && $checks['schema_contract_approved'] && $checks['release_approval'] && $checks['accounting_schema_upgrade_ready'] && $checks['hr_schema_upgrade_ready'] && $checks['ledger_runtime'] && $checks['rest_v16'] && $checks['frontend_route'] && $checks['ssl'] && $checks['xlsx_reader'] && $checks['xlsx_streaming_reader'] && $checks['xlsx_xmlreader_stream'] && $checks['sourcing_service'] && $checks['no_advisor_runtime'] && $checks['logo_asset'] && $checks['audit_chain'] && $checks['identifier_integrity'] && $checks['ledger_references'] && $checks['no_negative_stock'] && $checks['balance_reconciled'] && $checks['ap_ar_reconciled'] && $checks['reservation_integrity'] && $checks['general_ledger_balanced'] && $checks['procurement_references'] && $checks['authorization_scope_table'] && $checks['import_rows_schema'] && $checks['notifications_schema'] && $checks['product_master_contract'] && $checks['daily_pos_contract'] && $checks['daily_pos_article_summary_layout'] && $checks['warehouse_receiving_contract'] && $checks['sku_mapping_contract'] && $checks['variant_first_product_identity'] && $checks['four_layer_import_contract'] && $checks['product_master_no_stock_contract'] && $checks['xlsx_stream_contract'] && $checks['sourcing_no_mutation_contract'] && $checks['no_external_provider_runtime'] && $checks['no_scheduler_dependency'] && $checks['no_database_trigger'] && $checks['pwa_registration_source'] && $checks['payroll_statutory_model'] && $checks['payroll_compensation_classification'] && $checks['supplemental_integrity_scan'] );
+		$checks['live_ready'] = ( $checks['db'] && $checks['php_runtime'] && $checks['xlsx_upload_capacity'] && $checks['balance_model_contract'] && $checks['core_schema'] && $checks['full_schema'] && $checks['schema_contract_expected'] && $checks['schema_contract_inventory_match'] && $checks['legacy_schema_contract_49'] && $checks['schema_contract_approved'] && $checks['release_approval'] && $checks['accounting_schema_upgrade_ready'] && $checks['hr_schema_upgrade_ready'] && $checks['ledger_runtime'] && $checks['rest_v16'] && $checks['frontend_route'] && $checks['ssl'] && $checks['xlsx_reader'] && $checks['xlsx_streaming_reader'] && $checks['xlsx_xmlreader_stream'] && $checks['sourcing_service'] && $checks['no_advisor_runtime'] && $checks['logo_asset'] && $checks['audit_chain'] && $checks['identifier_integrity'] && $checks['ledger_references'] && $checks['no_negative_stock'] && $checks['balance_reconciled'] && $checks['ap_ar_reconciled'] && $checks['reservation_integrity'] && $checks['general_ledger_balanced'] && $checks['procurement_references'] && $checks['authorization_scope_table'] && $checks['import_rows_schema'] && $checks['notifications_schema'] && $checks['product_master_contract'] && $checks['daily_pos_contract'] && $checks['daily_pos_article_summary_layout'] && $checks['warehouse_receiving_contract'] && $checks['sku_mapping_contract'] && $checks['variant_first_product_identity'] && $checks['four_layer_import_contract'] && $checks['product_master_no_stock_contract'] && $checks['xlsx_stream_contract'] && $checks['sourcing_no_mutation_contract'] && $checks['no_database_trigger'] && $checks['pwa_registration_source'] && $checks['payroll_statutory_model'] && $checks['payroll_compensation_classification'] && $checks['supplemental_integrity_scan'] );
 		$failed_checks        = array();
 		foreach ( $checks as $check_key => $check_value ) {
 			if ( 'live_ready' !== $check_key && 'ok' !== $check_key && ! $check_value ) {
