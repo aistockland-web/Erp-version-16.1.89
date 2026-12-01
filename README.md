@@ -1,48 +1,46 @@
 # Stockland Ethiopia ERP
 
-This repository contains the cumulative Stockland Ethiopia WordPress ERP/PWA. It is not a sample application or a .NET project.
+Stockland Ethiopia ERP is a complete operational and financial ERP product built on the existing Stockland PHP/WordPress application and its web/PWA interface. It is a real ERP repository, not a sample application.
 
-## Source roles
+## Product architecture
 
-- 16.2.13 is the Owner-designated operational/upgrade baseline.
-- 16.2.15 is the selected local review/update candidate and must pass exact package, clean-install, update and database compatibility tests before release approval.
-- 16.1.95 remains the protected comparison/rollback reference.
+The product is designed to operate independently of any particular hosting provider or infrastructure vendor. Production hosting is selected separately and may be paid. The application must use the server-side CPU, memory, storage, network, PHP, and database resources actually available in its deployment environment. It must not contain provider-specific capacity profiles or arbitrary shared-host ceilings.
 
-The authoritative source and acceptance decisions live in the linked Notion engineering records and root AGENTS.md. GitHub history, package hashes, CI runs and PRs provide implementation evidence.
+Established ERP products such as Odoo are benchmarks for capability, usability, reliability, and operational maturity. They are not required runtime dependencies and must not be used to claim functionality that Stockland has not implemented and verified.
 
-## Start the Stockland Codespace
+The canonical architecture and Owner decision are documented in [the platform-independent ERP architecture decision](docs/engineering/STOCKLAND_ERP_PLATFORM_INDEPENDENT_ARCHITECTURE_AND_CAPACITY_2026-12-02.md). The current verified application baseline and immutable artifact are governed by [AGENTS.md](AGENTS.md).
 
-Create a Codespace from the active engineering branch:
+## Business scope
 
-https://github.com/codespaces/new?repo=aistockland-web%2FErp-version-16.1.89&ref=delivery%2Fstockland-full-erp-completion-2026-11-11
+The existing ERP includes Product Master/SKU, central warehouse and branch inventory, receiving, requisitions, reservations, transfers, returns, damage, adjustments, physical counts, daily close, retail and wholesale POS, procurement, suppliers and customers, AP/AR, expenses, cash/bank, GL/PLEDGER, reports, HR/payroll, user/role/location scope, audit and private business resources.
 
-The Dev Container requests 4 cores / 16 GB RAM for the single interactive workspace, subject to GitHub account/repository/region availability. Choose the smallest supported disk size in the create dialog to manage the separate Free storage quota. It provisions PHP 8.3, Node 22, Python 3.12, Composer, the optional local Codex CLI, checksum-verified WP-CLI, MariaDB 10.11 and private WordPress QA instances. MySQL 8.0.46 remains CI-first to control storage and compute.
+Daily third-party POS, Product Master, and Receiving/New Arrival imports are distinct workflows. Daily POS release remains the Branch Manager's final business approval. Upload and preview never equal approval.
 
-- Port 8080: 16.2.13 operational baseline
-- Port 8081: disposable 16.2.13 → 16.2.15 update path
-- Port 8082: optional MySQL 8.0.46 clean-install test
+## Platform and operations
 
-Use private port visibility. Do not enter production credentials or upload real company/employee/customer/supplier data.
+There is no required production hosting provider, domain vendor, scheduler vendor, container platform, AI provider, or external orchestration service. Server-side queues, schedulers, workers and automation may be used through replaceable adapters appropriate to the deployment. Provider-specific examples are optional or historical only.
 
-## Local QA
+The repository's historical `deploy/oracle-free/` example is not a canonical deployment recipe. Do not copy it as a required stack or treat its resource values as ERP requirements.
 
-~~~bash
-make codespaces-validate
+## Engineering and verification
+
+Use the canonical delivery source and a dedicated work branch/PR for changes. Use isolated disposable QA environments and GitHub Actions; never use production data in tests. Keep real customer, employee, supplier, payroll, and company records out of test fixtures.
+
+Typical repository checks include:
+
+```bash
 make packages-static
-bash scripts/codespaces/smoke_test_sites.sh
-bash scripts/codespaces/run_mysql8_parity.sh
-~~~
+bash scripts/release/e2e/run_all.sh <disposable-wp-path>
+```
 
-The exact archive lock, SHA verification, package extraction, PHP/JavaScript/JSON/CSS checks and disposable WordPress E2E workflow are under ci/codespaces/, .devcontainer/ and .github/workflows/.
+Run only against a disposable WordPress site after reviewing the test preconditions. The suite's helper scripts and exact installer builder remain the authoritative execution contracts.
 
-## Production boundary
+## Capacity implementation status
 
-This repository's test environments are synthetic and isolated. A successful Codespaces setup or package workflow is not production approval. Full ERP acceptance, schema/ledger reconciliation, WPCS/security scans, backup/restore/rollback, qualified Ethiopian statutory review and Owner/HR/Finance approvals remain separate release gates.
+The import reader/controller has been updated to remove fixed shared-host upload and row ceilings and to use the active WordPress/PHP upload allowance. Parser security checks, access control, staging, audit, and bounded database transaction work units remain.
 
+The current preview/reconciliation path still materializes validated rows and intermediate collections in PHP memory. Durable incremental parse-to-staging and resumable background processing are required before claiming high-volume or effectively unbounded imports. The running server's current configuration remains the actual resource boundary.
 
-The only prepared Free-tier Codespace handover and optional local Codex instructions are in docs/engineering/CODEX_CODESPACES_SETUP_2026-11-11.md. Use this one branch and create one Codespace only after checking remaining GitHub quota.
+## Release boundary
 
-
-## Free coding assistance
-
-The Codespace includes optional GitHub Copilot and Copilot Chat extensions. Copilot Free has limited chat/agent usage and 2,000 monthly inline completions; cloud coding-agent access is not included. The optional local Codex CLI uses ChatGPT sign-in on the Free plan, with its included limits; Codex Cloud is not included. Neither assistant is a build dependency, and no paid credits or API key are configured. See docs/engineering/CODEX_CODESPACES_SETUP_2026-11-11.md.
+The verified 16.2.18 reference installer is immutable. A branch or green CI run does not by itself authorize merge, release, migration, installation, or deployment. New build artifacts must be produced from their exact reviewed source commit and independently verified.
