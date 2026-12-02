@@ -180,6 +180,48 @@ jobs:
           wp --allow-root core download --path=/tmp/wp --force
           wp --allow-root config create --path=/tmp/wp --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           wp --path=/tmp/wp --allow-root config set WP_ENVIRONMENT_TYPE local
+          # Disposable CI only: the HR private vault requires explicit key management.
+          # Supply an ephemeral, run-scoped AES-256-GCM key and private directory so the
+          # HR SOP and private-document browser tests exercise the real encrypted service.
+          VAULT_DIR="/tmp/stockland-private-vault-${GITHUB_RUN_ID}-${GITHUB_JOB}"
+          VAULT_KEY="$(openssl rand -hex 32)"
+          install -d -m 0700 "$VAULT_DIR"
+          VAULT_DIR="$VAULT_DIR" VAULT_KEY="$VAULT_KEY" php - <<'PHP'
+          <?php
+          $path = '/tmp/wp/wp-config.php';
+          $config = file_get_contents( $path );
+          if ( ! is_string( $config ) || '' === $config ) {
+              fwrite( STDERR, "Cannot read disposable wp-config.php\n" );
+              exit( 1 );
+          }
+          foreach ( array( 'STOCKLAND_PRIVATE_VAULT_DIR', 'STOCKLAND_PRIVATE_VAULT_KEYRING', 'STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID' ) as $constant ) {
+              if ( preg_match( "/define\\s*\\(\\s*['\\"]" . preg_quote( $constant, '/' ) . "['\\"]/", $config ) ) {
+                  fwrite( STDERR, "Disposable wp-config already defines " . $constant . "\n" );
+                  exit( 1 );
+              }
+          }
+          $dir = getenv( 'VAULT_DIR' );
+          $key = getenv( 'VAULT_KEY' );
+          if ( ! preg_match( '/^[a-f0-9]{64}$/D', $key ) ) {
+              fwrite( STDERR, "Disposable vault key generation failed\n" );
+              exit( 1 );
+          }
+          $defs = "\ndefine( 'STOCKLAND_PRIVATE_VAULT_DIR', " . var_export( $dir, true ) . " );\n"
+              . "define( 'STOCKLAND_PRIVATE_VAULT_KEYRING', array( 'ci-e2e' => " . var_export( $key, true ) . " ) );\n"
+              . "define( 'STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID', 'ci-e2e' );\n";
+          $marker = "/* That's all, stop editing! Happy publishing. */";
+          if ( false !== strpos( $config, $marker ) ) {
+              $config = str_replace( $marker, $defs . $marker, $config );
+          } else {
+              $config .= $defs;
+          }
+          if ( false === file_put_contents( $path, $config, LOCK_EX ) ) {
+              fwrite( STDERR, "Cannot save disposable vault configuration\n" );
+              exit( 1 );
+          }
+          PHP
+          chmod 0600 /tmp/wp/wp-config.php
+          echo "PASS disposable HR private vault provisioned outside document root (key value withheld)"
 
       - name: Install the master installer and verify (disposable site)
         env:
@@ -238,7 +280,7 @@ jobs:
           PHP
           php -d max_execution_time=60 -S 127.0.0.1:8080 -t /tmp/wp /tmp/wp/router.php > /tmp/stockland-php-server.log 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -f /tmp/stockland-ui-credentials.json' EXIT
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -f /tmp/stockland-ui-credentials.json; rm -rf "/tmp/stockland-private-vault-${GITHUB_RUN_ID}-${GITHUB_JOB}"' EXIT
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8080/wp-login.php >/dev/null; then break; fi
             sleep 1
