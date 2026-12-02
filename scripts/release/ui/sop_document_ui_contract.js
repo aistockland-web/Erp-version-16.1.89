@@ -42,7 +42,11 @@ const check = (label, ok, detail) => {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.setContent('<html><body><main id="app"></main></body></html>');
+  await page.route('https://stockland.test/**', route => route.fulfill({
+    status:200, contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head></head><body><main id="app"></main></body></html>'
+  }));
+  await page.goto('https://stockland.test/');
   await page.addScriptTag({content:code});
   await page.evaluate(() => {
     document.getElementById('app').innerHTML = window.__sopHtml;
