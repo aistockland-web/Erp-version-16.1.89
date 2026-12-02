@@ -746,3 +746,41 @@ The connected Cloudflare account was read without creating or changing resources
 
 ### Notion execution record
 The prior attempt to create a new Notion page was rejected because the workspace had reached its free block limit. A targeted update to the existing Stockland Cloudflare/16.2.18 Notion page subsequently succeeded and records the exact-head checkpoint, the owner-only prerequisites and the refreshed Cloudflare inventory. No new page was created.
+
+
+## Execution target — exact-head bridge privacy assertions and CI trigger coverage (2 December 2026)
+
+### Opening source and current refs
+- Repository: `aistockland-web/Erp-version-16.1.89`.
+- Dedicated work branch opening SHA: `e92ea0db6c537e753ce6e6cbc3845bac414b84b7`.
+- Canonical delivery branch current ref: `bc8074c224b3bd200b3dddaf63b5f491545f2289`.
+- Merge base: `2fec5bae0af45180e57e93965405c117e0114710`; compare: 103 commits ahead / 11 behind. PR #164 API base snapshot remains `471bfc55a4100b2b3fe330de305c50e3f3941515`; do not rebase, bulk-sync or copy installer bytes.
+- PR #164 remains OPEN, unmerged and Draft.
+- Protected Owner reference remains artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`.
+
+### Exact-head Actions snapshot on e92ea0d
+- [Stockland Intelligent Layer #46590382934](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46590382934) — PASS; Worker security/local binding and WordPress read-only bridge contract jobs.
+- [Stockland 16.2.18 security/runtime #46590383084](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46590383084) — PASS on PHP 8.3 and 8.4.
+- Source-only disposable WordPress bridge E2E, full master-installer WordPress/PHP/database verification and the separate fail-closed workflow did not run on e92. The commit changed only documentation; existing path filters require bridge test/source changes, and the master-installer workflow's push branch filter did not include this dedicated branch. These are NOT RUN, not failed.
+- No failed jobs were returned for the two completed runs; their four jobs completed successfully.
+
+### Planned corrective target
+1. Extend the recursive aggregate-response privacy deny-list in `ci/qa/agent_bridge_integration.php` to reject person-identifying keys such as first/last/full/display name, username, user/WP IDs, contact/person identifiers, phone/mobile/email/address and actor/approver metadata. Add synthetic self-checks for the deny-list. Preserve existing valid/missing/expired/invalid HMAC, nonce replay, capability, active-profile, assigned-location, company-wide-role, recent-sales, aggregate-only, PHP/Worker vector, bounded nonce cleanup and disposable Application Password coverage.
+2. Add the dedicated infrastructure branch to the master-installer WordPress verification push branches, and include the signed integration test in its push and pull-request path filters.
+3. Add the signed integration test to the master-installer security/runtime push filter and fail-closed security pull-request filter so future test-only commits cannot skip those checks.
+4. Append exact commit/run receipts and the hosting boundary after the implementation commit and exact-head Actions complete.
+
+### Acceptance for the next exact work-branch SHA
+- Stockland Intelligent Layer workflow.
+- Source-only disposable WordPress/PHP bridge E2E across the configured MariaDB/MySQL and PHP matrix.
+- Master-installer WordPress/PHP/database verification on the dedicated branch.
+- PHP 8.3/8.4 runtime/security and separate fail-closed security gates.
+- Read complete logs for every failure, fix root causes, and rerun affected workflows. Do not carry previous-head PASS results forward.
+- The master-installer workflow may build a distinct disposable 16.2.18 maintenance test package from its exact checkout; it must not alter, overwrite, reidentify or publish the immutable Owner reference artifact.
+
+### Hosting compatibility finding
+WordPress Application Passwords authenticate REST requests with HTTP Basic over HTTPS. InfinityFree's free-hosting support notice states that automated inbound API clients, WordPress REST API, cURL and third-party services are blocked by its browser-security layer, with no per-endpoint exception. Do not bypass this control. The local disposable WordPress Basic-auth test proves WordPress behavior only; it does not prove the external Worker-to-WordPress bridge can operate against an InfinityFree free-hosted origin. A hosting path that officially permits authenticated server-to-server REST requests is an Owner prerequisite before credentials or Cloudflare resources are provisioned.
+
+### Notion and safety record
+- The existing Cloudflare/16.2.18 Notion page was fetched, but the attempted target-plan insertion was rejected because the Notion workspace has exhausted its free block allowance. No Notion content changed; this repository execution plan is the durable fallback for this target.
+- No production credentials/data, real business transaction, PII, private HR data, external model spend, Cloudflare resource, secret, Worker deployment, installer-reference mutation, merge, formal release, install or production deployment. WordPress/PHP/MySQL remains the only ERP system of record; D1 remains opaque metadata only; no generic SQL/CRUD or business-posting authority. Daily POS, Product Master and Receiving remain separate; the assigned Branch Manager remains the sole Daily POS release approver.
