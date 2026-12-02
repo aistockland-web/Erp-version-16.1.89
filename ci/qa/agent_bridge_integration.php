@@ -330,6 +330,22 @@ try {
 	$routes = rest_get_server()->get_routes();
 	stockland_agent_bridge_qa_assert( isset( $routes['/stockland/v16/agent/insights'] ), 'The signed read-only agent insights route was not registered.' );
 	stockland_agent_bridge_qa_assert( isset( $routes['/stockland/v16/agent/inventory-insights'] ), 'The signed read-only inventory insights route was not registered.' );
+
+	// The WordPress bridge endpoints remain GET-only; no external adapter receives a write method.
+	foreach ( array( '/stockland/v16/agent/insights', '/stockland/v16/agent/inventory-insights' ) as $read_only_route ) {
+		$read_only_methods = array();
+		foreach ( (array) $routes[ $read_only_route ] as $route_handler ) {
+			if ( isset( $route_handler['methods'] ) && is_array( $route_handler['methods'] ) ) {
+				$read_only_methods = array_merge( $read_only_methods, array_keys( array_filter( $route_handler['methods'] ) ) );
+			}
+		}
+		$read_only_methods = array_values( array_unique( $read_only_methods ) );
+		$write_methods     = array_intersect( array( 'POST', 'PUT', 'PATCH', 'DELETE' ), $read_only_methods );
+		stockland_agent_bridge_qa_assert(
+			in_array( 'GET', $read_only_methods, true ) && empty( $write_methods ),
+			'Agent bridge route must remain GET-only; observed methods: ' . implode( ',', $read_only_methods )
+		);
+	}
 	stockland_agent_bridge_qa_assert( user_can( $service_user, 'stockland_use_agent_bridge' ), 'The dedicated service user did not receive its individual bridge capability.' );
 	stockland_agent_bridge_qa_assert( ! user_can( $no_cap_user, 'stockland_use_agent_bridge' ), 'The ordinary QA user unexpectedly inherited the bridge capability.' );
 

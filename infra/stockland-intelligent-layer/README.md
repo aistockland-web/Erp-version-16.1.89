@@ -1,5 +1,7 @@
 # Stockland Intelligent Layer — Worker Foundation
 
+> **Owner architecture decision — 2 December 2026:** Stockland Ethiopia ERP 16.2.18 is a platform-independent, standalone ERP product. This Cloudflare Worker/Workflows tree is one optional, replaceable orchestration adapter—not a required product runtime, hosting target, or default deployment architecture. WordPress/PHP/MySQL remains the sole ERP system of record. Replacing this adapter must not change ERP business logic, authority, audit, security, or transaction semantics. Cloudflare Free, Oracle Free, InfinityFree, Codespaces quotas, and provider-specific limits are not product requirements. The existing asset-only Worker named `erp` is separate and remains untouched. This tree is source-only and undeployed.
+
 This is a separate, source-only Cloudflare Worker/Workflows project for Stockland ERP 16.2.18. It does not replace WordPress, does not connect to ERP MySQL, and is not deployed.
 
 ## Current scope
@@ -39,7 +41,7 @@ ERP_APP_PASSWORD=local-test-application-password
 ERP_BRIDGE_HMAC_SECRET=replace-with-a-separate-local-bridge-secret-at-least-32-characters
 ~~~
 
-Never commit production credentials. At deployment time, put AUTH_SECRET, ERP_BRIDGE_HMAC_SECRET, ERP_APP_USER and ERP_APP_PASSWORD into Cloudflare secret storage. ERP_BASE_URL is a deployment variable and must be HTTPS.
+Never commit production credentials. If the Owner explicitly selects this Cloudflare adapter, put AUTH_SECRET, ERP_BRIDGE_HMAC_SECRET, ERP_APP_USER and ERP_APP_PASSWORD into Cloudflare secret storage; keep ERP_BASE_URL as an HTTPS deployment variable. A replacement adapter must map the same distinct secrets to its own protected secret store. No provider is selected or provisioned by this source project.
 
 ## WordPress service-account provisioning
 
@@ -47,7 +49,7 @@ No service account or capability is created by this source change. Before connec
 
 Set the matching STOCKLAND_AGENT_BRIDGE_SECRET constant in wp-config.php or the STOCKLAND_AGENT_BRIDGE_SECRET environment variable; keep this HMAC key separate from the WordPress Application Password. The route is fail-closed until that secret and account exist. It verifies timestamp, nonce, idempotency key, HTTP method/path/query and body hash, and uses a bounded-expiry replay record in WordPress options. It is GET-only and returns aggregate retail sales insights. It does not return individual sales, personal names, payroll or HR data.
 
-## Before any deployment
+## Before enabling this optional Cloudflare adapter
 
 1. Review and test the WordPress service account, Application Password and capability assignment in a disposable WordPress environment.
 2. Set the actual ERP_BASE_URL; configure secrets through Cloudflare secret storage only.
@@ -64,12 +66,10 @@ The Worker cannot approve or post POS, receiving, inventory movements, transfers
 
 - Worker ingress nonce records expire after 10 minutes. Each authenticated dispatch prunes at most 500 expired nonce rows.
 - D1 workflow metadata is non-authoritative. Each authenticated dispatch prunes at most 100 rows older than 30 days. The ERP remains authoritative for any user-visible job or business outcome.
-- Cloudflare Workflows retains successful instance state for one day and errored state for three days. This stays within the Workers Free three-day retention limit. Each ERP read-only bridge step retries at most twice with a 10-second exponential backoff and a 30-second step timeout; 401/403 and other permanent responses are terminal.
+- This Cloudflare adapter currently retains successful Workflow state for one day and errored state for three days. Its bridge step retries at most twice with a 10-second exponential backoff and a 30-second step timeout; 401/403 and other permanent responses are terminal. These are adapter-specific settings, not ERP product capacity or retention requirements. A replacement must preserve bounded retries and retention using its own supported controls.
 - The D1 schema contains only opaque execution IDs, hashes, status and timestamps. It does not contain ERP sales, stock, finance, payroll, payment or personal records.
 
-WordPress Application Passwords are a WordPress core feature (introduced in WordPress 5.6). They authenticate REST requests with HTTP Basic Authentication and must be sent over HTTPS. The hosting path must preserve the `Authorization` header and permit server-to-server REST API requests. See the [WordPress REST authentication guide](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/) and [Application Passwords guide](https://developer.wordpress.org/advanced-administration/security/application-passwords/).
-
-**Hosting compatibility is a separate gate.** InfinityFree's own free-hosting support notice says its browser-security layer blocks automated inbound API clients, including WordPress REST API, cURL and third-party services. If the ERP origin is on that free-hosting service, the current Worker-to-WordPress bridge is not expected to work there unless the provider supplies a supported exception or the ERP uses a hosting route that officially permits authenticated REST requests. Do not try to bypass the browser-security challenge. See the [provider's API-access notice](https://forum.infinityfree.com/t/why-isnt-api-access-working-on-my-website/115198/1).
+WordPress Application Passwords are a WordPress core feature (introduced in WordPress 5.6). They authenticate REST requests with HTTP Basic Authentication and must be sent over HTTPS. The selected hosting path must officially support authenticated server-to-server REST requests and preserve the `Authorization` header. The disposable local HTTP test proves WordPress behavior only; it does not prove any live hosting provider's network path. Do not bypass provider security controls. If the selected host does not support the required requests, keep this optional adapter disconnected or select a supported deployment path. See the [WordPress REST authentication guide](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/) and [Application Passwords guide](https://developer.wordpress.org/advanced-administration/security/application-passwords/).
 
 No Application Password, HMAC secret, D1 database, Workflow resource or Worker deployment is created by this source project. The Owner must verify the real hosting path before provisioning any credentials.
 
@@ -99,6 +99,6 @@ The deterministic one-pack builder copies this reviewed Worker/Workflow source t
 
 The package includes the Worker entry/security/workflow/retention source, D1 metadata-only migrations, operation contracts, Node test suite, npm lockfile, Wrangler template and this runbook. It is shipped as source for the separately hosted Cloudflare runtime; WordPress does not execute or deploy Worker code.
 
-The Wrangler configuration is required to keep `workers_dev` and preview URLs disabled and to retain the zero-UUID D1 placeholder. No account ID, production secret, D1 resource or Workflow resource is embedded. Cloudflare provisioning, secret configuration and Worker deployment remain a separate Owner-controlled infrastructure step after the real hosting path and current Cloudflare plan limits are verified.
+The Wrangler configuration is required to keep `workers_dev` and preview URLs disabled and to retain the zero-UUID D1 placeholder. No account ID, production secret, D1 resource or Workflow resource is embedded. If Cloudflare is explicitly selected, provisioning, secret configuration and Worker deployment remain separate Owner-controlled steps after the selected ERP host is proven to support the signed HTTPS bridge and current Cloudflare docs/account inventory are rechecked. If another orchestrator is selected, apply the same controls through that provider's supported interfaces.
 
-The original Owner-verified 16.2.18 reference installer remains immutable. This package build is a separately identified 16.2.18 maintenance artifact with its own exact source commit and SHA-256.
+The original Owner-verified 16.2.18 reference installer remains immutable. Any future 16.2.18 maintenance artifact must have its own exact source commit, artifact identity and SHA-256; this documentation change does not build or publish an installer.

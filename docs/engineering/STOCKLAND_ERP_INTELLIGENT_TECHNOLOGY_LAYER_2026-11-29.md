@@ -20,24 +20,34 @@ Add advanced, tool-connected intelligence and automation around the existing 16.
 - Daily POS, Product Master and Receiving remain distinct import workflows. Only the assigned Branch Manager may release the Daily POS import.
 - Agents may read authorized information, validate, stage, reconcile, explain and recommend. They may not autonomously approve or post POS, stock, receiving, transfers, accounting journals, payroll, payouts or payments.
 
-## 3. Selected hosting and runtime pattern
+## 3. Platform-independent product architecture and optional orchestration adapters
 
-### ERP and external orchestration
+**Controlling Owner decision — 2 December 2026:** Stockland Ethiopia ERP 16.2.18 is a platform-independent, standalone ERP product. Cloudflare Free, Oracle Free, InfinityFree, Codespaces quotas and provider-specific resource limits are not product requirements or the default deployment architecture. The ERP must use the server and database resources available in the selected deployment environment without arbitrary product capacity profiles, while retaining parser/security protections and all business approval, audit and transaction controls.
 
-1. **ERP:** existing WordPress/PHP/MySQL application, unchanged as the business system of record.
-2. **External orchestration:** a new, separate Cloudflare Worker + Workflows service. Do not modify the existing asset-only Worker named `erp`.
-3. **D1:** execution metadata, idempotency records, compact agent-session summaries and approved non-sensitive knowledge metadata only. Never store authoritative ERP transactions, balances, payroll, personal documents or unrestricted conversation transcripts here.
-4. **WordPress bridge:** narrow REST endpoints authenticate the external service and delegate to existing ERP domain services. External services never connect directly to the ERP MySQL database.
-5. **AI model adapter:** provider-independent interface. Provider credentials are secrets, not source files. Free-tier model services must never receive payroll/employee/customer/supplier PII, secrets, or private business records.
-6. **Development and verification:** Git branches, PRs and GitHub Actions with disposable synthetic fixtures. No production database in CI.
+### Product runtime and system of record
 
-### Shared-host constraints
+1. **ERP:** the existing WordPress/PHP/MySQL application remains the sole authoritative Stockland business system of record. Product operations, users, permissions, stock, money, payroll, journals, source documents and audit history remain in ERP-controlled services and tables.
+2. **Integration boundary:** define narrow, provider-neutral HTTPS contracts. Any external adapter must authenticate separately, sign canonical requests, enforce idempotency/replay protection, apply ERP profile/capability/location scope in WordPress, and delegate only to existing ERP domain services.
+3. **Current optional adapter:** `infra/stockland-intelligent-layer/` contains one source-only Cloudflare Worker/Workflows implementation. It is an optional adapter and can be replaced without changing ERP business logic or the bridge contract. It is not the product runtime and is not deployed.
+4. **Optional metadata store:** the current adapter's D1 schema is limited to opaque execution/idempotency/nonce metadata and non-sensitive summaries. D1 is not required by the ERP; if another adapter is selected, its metadata store must obey the same minimization boundary. Never store authoritative sales, stock, money, journal, payroll, payment, customer/employee/supplier records or PII in an external metadata store.
+5. **WordPress bridge:** external services never connect directly to ERP MySQL. The WordPress REST boundary authenticates the service separately from the human actor, checks the active ERP profile and location scope, and returns only the minimum authorized result.
+6. **AI model adapter:** keep model-provider integration behind a provider-independent interface. Provider credentials are protected secrets, not source files. No model provider may receive payroll/employee/customer/supplier PII, secrets, private HR data or unapproved business records.
+7. **Development and verification:** use repository branches, PRs and disposable synthetic GitHub Actions environments. No production database or business data is used in CI.
 
-The ERP's shared-host request lifecycle must not depend on server cron, resident queue consumers, long-running PHP processes, or a permanently active agent. Background work must be initiated by authenticated webhooks or an external scheduler and processed in bounded, resumable steps. Existing import chunking and `import_jobs` / `import_rows` flows are reused where appropriate; do not invent a second importer.
+### Deployment-neutral runtime requirements
 
-### External service deployment state
+- Core ERP correctness must not depend on a particular cloud, external orchestrator, resident queue consumer, server cron, long-running PHP process or provider quota.
+- Optional background adapters may use bounded, resumable jobs and authenticated webhooks/schedulers. The ERP database owns business job state and outcomes; external execution state is only a non-authoritative mirror.
+- Respect the selected environment's actual server/database resources. Keep request parsing, payload sizes, execution batches, retries, leases and retention bounded for security and recoverability, but do not turn provider-specific limits into fixed product capacity profiles.
+- A replacement adapter must preserve the same least-privilege operation allowlist, source-of-truth boundary, no-PII metadata rule, human approval controls, auditability and fail-closed behavior.
 
-The repository's prior account inventory recorded an asset-only `erp` Worker and no D1 database, Queue, Durable Object or DNS zone. These are dated observations, not current deployment proof. Re-read account inventory and pricing before provisioning. The new service must remain undeployed until its configuration, secrets, bindings, authentication, and contract tests are complete.
+### Current optional Cloudflare adapter inventory — 2 December 2026
+
+- Read-only account inventory found one existing Worker script named `erp`; its settings report no bindings. It remains the pre-existing asset-only Worker and was not modified.
+- D1 databases: 0; Workflows: 0; KV namespaces: 0; Queues: 0; Durable Object namespaces: 0; Pages projects: 0; DNS zones returned: 0.
+- The R2 list endpoint returned Cloudflare error 10042 (R2 must be enabled in the dashboard). No R2 action was taken.
+- No Cloudflare resource, secret, D1 database, Workflow, custom domain, deployment or paid service was created.
+- Cloudflare documentation is reference material only if this adapter is selected. The current docs describe configurable per-step retry/backoff/timeout and provider-specific Workflow retention; D1 Free currently lists 10 databases, 500 MB per database, 5 GB account storage and 7-day Time Travel. These figures are not Stockland product requirements and must be rechecked before any future provisioning.
 
 ## 4. Technology features to deliver
 
@@ -853,3 +863,51 @@ The Notion workspace's free block limit rejected the attempted insertion into th
 - The actual hosting path's support for authenticated HTTPS server-to-server requests remains OWNER INPUT. Do not bypass provider security controls.
 - Daily POS, Product Master and Receiving remain separate; the assigned Branch Manager remains the final and sole Daily POS release approver.
 - No production data, PII, private HR data, live business transaction, paid service/model spend, protected installer change, merge, formal release, installation or production deployment.
+
+
+## Execution update — exact-head bridge acceptance and platform-independence correction (2 December 2026)
+
+### Opening repository refs and immutable boundary
+
+- Work branch before this target: `4e99bd0a6da51d13fa04f5212233615e48ecbca0`.
+- Canonical delivery branch: `bc8074c224b3bd200b3dddaf63b5f491545f2289`; merge base: `2fec5bae0af45180e57e93965405c117e0114710`; comparison: 110 commits ahead / 11 behind. Do not rebase, bulk-sync or merge automatically.
+- PR #164 remains OPEN, Draft and unmerged. Its API base snapshot still reports `471bfc55a4100b2b3fe330de305c50e3f3941515`; the live delivery branch ref is the newer `bc8074c...`. Keep this divergence explicit.
+- Protected Owner reference remains Actions artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. It was not read-modified, replaced or rebuilt.
+
+### Exact-head Actions on `4e99bd0a6da51d13fa04f5212233615e48ecbca0` — all PASS
+
+- [Stockland Intelligent Layer #46820777120](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46820777120) — PASS.
+- [Source-only disposable WordPress bridge E2E #46820777143](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46820777143) — PASS across MariaDB 10.11 / MySQL 8.0 × PHP 8.3 / 8.4 (four lanes).
+- [Master-installer WordPress verification #46820777091](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46820777091) — PASS: Windows branch-folder contract and five disposable WordPress/database/PHP lanes. The optional exact-head maintenance-installer artifact job was skipped for this push; no artifact build/publication is claimed.
+- [PHP 8.3/8.4 runtime/security #46820777082](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46820777082) — PASS on both PHP versions.
+- [Fail-closed security #46820777189](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46820777189) — PASS on PHP 8.3 and 8.4.
+- All five runs have exact `head_sha=4e99bd0a6da51d13fa04f5212233615e48ecbca0`. The master verification logs also passed the disposable install/upgrade, 86-table/52-of-52 integrity checks, backup/restore drills, no-op/resume/lock checks, and existing HR schema fail-closed controls. This is CI evidence, not production acceptance.
+
+### Signed read-only bridge coverage
+
+- The disposable WordPress test creates a dedicated synthetic service user, active branch-scoped ERP profile, individual `stockland_use_agent_bridge` capability and a disposable Application Password. It verifies no existing WordPress role receives the capability by default.
+- Retail insights route tests cover valid, missing, expired and invalid HMAC; replayed nonce; missing capability; inactive profile; missing/mismatched/out-of-scope location; unsupported query key; non-scalar query value; aggregate-only output; exclusion of `recent_sales`; recursive personal-field deny-list; and bounded 100-option nonce cleanup.
+- The test performs a real loopback HTTP Basic Application Password request to the signed retail-insights GET route and verifies branch scope and aggregate-only output. This proves disposable WordPress behavior only; actual hosting-path Authorization-header and authenticated HTTPS server-to-server compatibility remains OWNER INPUT.
+- PHP/Worker canonical HMAC vectors match. The Worker connects exactly one operation, `ERP_REPORT_READ`. Inventory insights remains a separate WordPress-only GET contract and is not connected to Worker dispatch. Intake, reconciliation, staging writes and all business posting operations remain disabled.
+
+### Failed-job root causes read and corrected on the preceding commits
+
+- Earlier document-intake and Intelligent Layer jobs failed on stale static assertions that expected `INTAKE_VALIDATE` and `ERP_INVENTORY_SUMMARY_READ` to appear in Worker source after the approved dispatcher had been narrowed to exactly `ERP_REPORT_READ`. The tests were corrected to assert that those operations remain disabled and are rejected at ingress.
+- The later package-contract failure was a double-escaped regular expression that could not match the existing `ERP_REPORT_READ` allowlist. Commit `4e99bd0a6da51d13fa04f5212233615e48ecbca0` corrected the matcher using bounded string indexing and a literal operation extraction. The five exact-head workflows above then passed.
+- Full failed-job logs were retrieved for the affected matrix lanes; the repeated failures shared these two test-expectation defects, not a production runtime or business-data failure.
+
+### Optional Cloudflare inventory and current documentation
+
+- Read-only Cloudflare inventory on 2 December found one existing asset-only `erp` Worker, no bindings, no D1, Workflows, KV, Queues, Durable Objects, Pages projects or DNS zones. R2 returned error 10042 because R2 is not enabled. No provisioning or deployment was attempted.
+- Current Cloudflare docs (retrieved 2 December; D1 limits page last updated 30 November 2026) document provider-specific D1 limits and Workflows retry/retention behavior. These are optional-adapter facts only; they do not constrain Stockland ERP product architecture.
+- The Owner's 2 December platform-independence decision supersedes historical Cloudflare-Free/InfinityFree/Codespaces deployment assumptions. This Worker/Workflow source remains one optional replaceable adapter.
+
+### Next safe boundary and prerequisites
+
+- Document intake remains contract-only and disabled. Gmail runtime OAuth/Owner-approved label scope is not configured; no Drive connector is available in the current connected-tool inventory; file download/private encrypted storage, key recovery and ERP-controlled source audit are not implemented. No mailbox or Drive content was accessed.
+- Before connecting the external bridge, the Owner must choose a hosting path that officially supports authenticated HTTPS REST requests, create the dedicated service account with an active scoped ERP profile, assign the custom capability individually, create a revocable Application Password, and provision the three separate HMAC/Application Password secrets in the chosen protected secret store. If Cloudflare is selected, recheck its account inventory/docs and provision separate D1/Workflow resources only under explicit Owner control.
+- No Worker direct MySQL access, generic SQL/CRUD endpoint, model PII transfer, paid service/model spend, production credential/data, live business transaction, production deployment, merge or formal release. Daily POS, Product Master and Receiving remain separate; the assigned Branch Manager remains the final and sole Daily POS release approver.
+
+### Notion record limitation
+
+The attempt to append this checkpoint to the existing Notion architecture page was rejected by Notion because the workspace has exhausted its free block allowance. No Notion content changed. This repository execution plan and PR #164 are the durable records; do not retry Notion block creation automatically.
