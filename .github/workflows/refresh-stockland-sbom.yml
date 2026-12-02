@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: stockland-sbom-refresh-\${{ github.event.pull_request.number }}
+  group: stockland-sbom-refresh-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - name: Check out the exact PR head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: true
 
       - name: Set up Python
@@ -40,7 +40,7 @@ jobs:
 
       - name: Commit the deterministic SBOM refresh to the PR branch
         env:
-          HEAD_REF: \${{ github.event.pull_request.head.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           if git diff --quiet -- src/stockland-erp-app/SBOM.spdx.json; then
@@ -51,4 +51,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/stockland-erp-app/SBOM.spdx.json
           git commit -m "chore: refresh exact-source Stockland ERP SBOM [skip ci]"
-          git push origin "HEAD:\${HEAD_REF}"
+          git push origin "HEAD:${HEAD_REF}"
