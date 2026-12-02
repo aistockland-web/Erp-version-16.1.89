@@ -148,7 +148,7 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertIn("'status' => 409", self.receipts)
         self.assertEqual("purchase_order_required_HTTP_409", destination["legacy_free_form_receipt_response"])
 
-    def test_worker_intake_operation_remains_inert_and_payload_is_opaque(self):
+    def test_worker_intake_operation_is_rejected_at_ingress_and_payload_is_opaque(self):
         dispatch = self.contract["worker_dispatch"]
         self.assertEqual(["erp_job_id", "operation"], dispatch["payload_fields"])
         self.assertEqual("INTAKE_VALIDATE", dispatch["operation"])
@@ -161,11 +161,22 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertFalse(dispatch["may_access_mysql"])
         self.assertFalse(dispatch["generic_sql_or_crud_endpoint"])
 
-        self.assertIn('"INTAKE_VALIDATE"', self.worker_security)
+        # The future intake contract is metadata-only and disabled. Worker ingress
+        # currently accepts exactly ERP_REPORT_READ and rejects every other operation.
+        self.assertIn('const allowedOperations = new Set(["ERP_REPORT_READ"]);', self.worker_security)
         self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.worker_security)
-        self.assertIn('const isInventoryRead = operation === "ERP_INVENTORY_SUMMARY_READ";', self.worker_workflow)
-        self.assertIn('if (operation !== "ERP_REPORT_READ" && !isInventoryRead)', self.worker_workflow)
+        for operation in ("INTAKE_VALIDATE", "ERP_INVENTORY_SUMMARY_READ", "RECONCILIATION_SCAN"):
+            self.assertNotIn(f'"{operation}"', self.worker_security)
+
+        self.assertIn('if (operation !== "ERP_REPORT_READ")', self.worker_workflow)
         self.assertIn('"WAITING_FOR_ERP_BRIDGE"', self.worker_workflow)
+        for marker in (
+            "ERP_INVENTORY_SUMMARY_READ",
+            "buildInventoryInsightsUrl",
+            "isSafeInventoryPayload",
+            "inventory-insights",
+        ):
+            self.assertNotIn(marker, self.worker_workflow)
         for route in (
             "/import/daily-sales",
             "/import/products",
