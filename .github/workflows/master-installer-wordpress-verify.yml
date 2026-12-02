@@ -124,6 +124,7 @@ jobs:
           node --check scripts/release/ui/admin_launcher_smoke.js
           node --check scripts/release/ui/rule_builder_unit.js
           node --check scripts/release/ui/hr_payroll_ui_acceptance.js
+          node scripts/release/tests/sop_document_manager_contract.js
           node --check scripts/release/ui/share_dialog_unit.js
           node --check scripts/release/ui/product_create_ui.js
           node --check scripts/release/ui/system_health_scope_contract.js

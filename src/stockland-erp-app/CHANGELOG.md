@@ -1,3 +1,12 @@
+# Stockland ERP 16.2.18 — Maintenance updates
+
+## 2 December 2026 — Owner-approved SOP library and workspace themes
+
+- Published the 24 ERP SOPs as Owner-approved library documents; removed the draft-only catalogue status.
+- Added an in-ERP Amharic/Unicode document editor, direct Owner publication, version history, restore-as-new-version, audit events and server-generated Word downloads.
+- Added searchable SOP list filters and per-document read, download, history and social-share actions inside HR & Payroll (not the Command Center dashboard).
+- Added Blue, Orange, Purple and Leaf Green workspace palettes while preserving existing ERP workflow and business colour semantics.
+
 # Changelog
 
 ## 16.2.18 — release gate follows engineering gates

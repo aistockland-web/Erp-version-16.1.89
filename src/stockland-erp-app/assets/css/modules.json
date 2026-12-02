@@ -1,6 +1,6 @@
 {
   "release": "16.2.18",
-  "description": "16.2.18 Stockland Sapphire enterprise design system; 14 ordered presentation modules, full responsive shell, dashboard, operations, POS, worksheets, overlays and HR/payroll UI. Presentation layer only.",
+  "description": "16.2.18 Stockland enterprise SaaS design system; responsive ERP shell, 14 ordered presentation modules, Amharic SOP document tools and four user-selectable workspace palettes. Presentation layer only.",
   "modules": [
     "01-foundation.css",
     "02-shell-navigation.css",

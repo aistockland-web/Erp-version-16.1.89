@@ -44,13 +44,39 @@
   --sl-accent-border:#cbd9f4;
   color-scheme:light;
 }
-body[data-sl-theme],body[data-sl-theme="sapphire"]{
-  --sl-bg:#f3f6fb;--sl-canvas:#f5f7fb;--sl-panel-soft:#f8faff;
-  --sl-cobalt:#285bd6;--sl-cobalt-2:#1f49b2;--sl-teal:#0b8190;
-  --sl-navy:#101e37;--sl-navy-2:#193251;--sl-info-soft:#edf3ff;
-  --sl-accent-soft:#edf3ff;--sl-accent-border:#cbd9f4;
-  --sl-focus:0 0 0 3px rgba(40,91,214,.19);
+body[data-sl-theme],body[data-sl-theme="blue"]{
+ --sl-bg:#f3f6fb;--sl-canvas:#f5f7fb;--sl-panel-soft:#f8faff;
+ --sl-cobalt:#285bd6;--sl-cobalt-2:#1f49b2;--sl-teal:#0b8190;
+ --sl-navy:#101e37;--sl-navy-2:#193251;--sl-info-soft:#edf3ff;
+ --sl-accent-soft:#edf3ff;--sl-accent-border:#cbd9f4;
+ --sl-focus:0 0 0 3px rgba(40,91,214,.19);
 }
+body[data-sl-theme="orange"]{
+ --sl-bg:#fbf6f0;--sl-canvas:#fbf8f4;--sl-panel-soft:#fffaf4;
+ --sl-cobalt:#d97706;--sl-cobalt-2:#b45309;--sl-teal:#c05d20;
+ --sl-navy:#352214;--sl-navy-2:#50331d;--sl-info-soft:#fff1df;
+ --sl-accent-soft:#fff1df;--sl-accent-border:#f1d0a5;
+ --sl-focus:0 0 0 3px rgba(217,119,6,.2);
+}
+body[data-sl-theme="purple"]{
+ --sl-bg:#f6f4fb;--sl-canvas:#f8f6fc;--sl-panel-soft:#fbf9ff;
+ --sl-cobalt:#7c3aed;--sl-cobalt-2:#6529c7;--sl-teal:#7652c8;
+ --sl-navy:#26194a;--sl-navy-2:#382561;--sl-info-soft:#f1eaff;
+ --sl-accent-soft:#f1eaff;--sl-accent-border:#d9c8fa;
+ --sl-focus:0 0 0 3px rgba(124,58,237,.2);
+}
+body[data-sl-theme="leaf"]{
+ --sl-bg:#f1f7f2;--sl-canvas:#f5faf6;--sl-panel-soft:#f8fcf8;
+ --sl-cobalt:#248b50;--sl-cobalt-2:#176b3a;--sl-teal:#20866b;
+ --sl-navy:#143525;--sl-navy-2:#1e4a36;--sl-info-soft:#e8f6eb;
+ --sl-accent-soft:#e8f6eb;--sl-accent-border:#bee2c6;
+ --sl-focus:0 0 0 3px rgba(36,139,80,.2);
+}
+body[data-sl-theme] #stockland-app .sl-nav button.active,
+body[data-sl-theme] #stockland-app .sl-nav button.has-active-child{box-shadow:inset 3px 0 var(--sl-cobalt);border-color:var(--sl-accent-border)}
+body[data-sl-theme] #stockland-app .sl-btn.primary,
+body[data-sl-theme] #stockland-app .sl-btn-primary{background:var(--sl-cobalt);border-color:var(--sl-cobalt)}
+body[data-sl-theme] #stockland-app a{color:var(--sl-cobalt)}
 #stockland-app,#stockland-app *{box-sizing:border-box}
 #stockland-app{background:var(--sl-bg);color:var(--sl-text);font-family:var(--sl-font);font-size:14px;line-height:1.5;letter-spacing:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #stockland-app button,#stockland-app input,#stockland-app select,#stockland-app textarea{font-family:inherit;letter-spacing:inherit}

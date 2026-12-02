@@ -133,7 +133,8 @@ final class Stockland_HR_Document_Text {
 				$line = substr( $line, 2 );
 				$size = 34;
 			}
-			$props = $size ? '<w:rPr><w:b/><w:sz w:val="' . (int) $size . '"/></w:rPr>' : '';
+			$font_props = '<w:rFonts w:ascii="Nyala" w:hAnsi="Nyala" w:eastAsia="Nyala" w:cs="Nyala"/><w:lang w:val="am-ET"/>';
+			$props = '<w:rPr>' . $font_props . ( $size ? '<w:b/><w:sz w:val="' . (int) $size . '"/>' : '' ) . '</w:rPr>';
 			$runs  = '';
 			foreach ( explode( "\t", $line ) as $i => $part ) {
 				$runs .= ( $i > 0 ? '<w:r><w:tab/></w:r>' : '' ) . ( '' === $part ? '' : '<w:r>' . $props . '<w:t xml:space="preserve">' . htmlspecialchars( $part, ENT_XML1 | ENT_QUOTES, 'UTF-8' ) . '</w:t></w:r>' );

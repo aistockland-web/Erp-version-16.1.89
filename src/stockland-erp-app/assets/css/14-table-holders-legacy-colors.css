@@ -85,3 +85,59 @@
 #stockland-app .sl-notification-badge{background:#c0392b}
 
 .sl-code-block{background:var(--sl-surface-2,#f4f6f8);border:1px solid var(--sl-border,#d5dbe1);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;margin:10px 0}
+
+
+/* Owner-approved SOP and policy library: searchable records, in-app document editing and history. */
+#stockland-app .sl-sop-library-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin-bottom:12px;border:1px solid var(--sl-line);border-radius:13px;background:var(--sl-panel)}
+#stockland-app .sl-sop-library-intro h3{margin:8px 0 4px;color:var(--sl-ink);font-size:16px}
+#stockland-app .sl-sop-library-intro p{margin:0;max-width:820px}
+#stockland-app .sl-sop-library-count{display:grid;justify-items:center;min-width:88px;padding:9px 13px;border-radius:11px;background:var(--sl-accent-soft);color:var(--sl-cobalt)}
+#stockland-app .sl-sop-library-count b{font-size:22px;line-height:1.1}
+#stockland-app .sl-sop-library-count small{font-size:9px;font-weight:750}
+#stockland-app .sl-sop-filter-dropdown{margin:10px 0;border:1px solid var(--sl-line);border-radius:11px;background:var(--sl-panel);overflow:hidden}
+#stockland-app .sl-sop-filter-dropdown>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;color:var(--sl-ink);font-size:12px;font-weight:800;cursor:pointer;list-style:none}
+#stockland-app .sl-sop-filter-dropdown>summary::-webkit-details-marker{display:none}
+#stockland-app .sl-sop-filter-caret{color:var(--sl-cobalt);font-size:18px}
+#stockland-app .sl-sop-filter-tools{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(150px,.7fr) minmax(150px,.7fr) auto;gap:10px;align-items:end;padding:12px;border-top:1px solid var(--sl-line);background:var(--sl-panel-soft)}
+#stockland-app .sl-sop-filter-field{display:grid;gap:5px;color:var(--sl-muted);font-size:10px;font-weight:750}
+#stockland-app .sl-sop-filter-field select{min-height:39px;width:100%;padding:8px 10px;border:1px solid var(--sl-line-strong);border-radius:8px;background:#fff;color:var(--sl-text)}
+#stockland-app .sl-sop-table{min-width:970px}
+#stockland-app .sl-sop-table td{vertical-align:middle}
+#stockland-app .sl-sop-table td:nth-child(2){min-width:230px}
+#stockland-app .sl-sop-table td:nth-child(2) small{display:block;margin-top:3px;color:var(--sl-muted);font-size:10px;line-height:1.4}
+#stockland-app .sl-sop-code{display:inline-flex;padding:5px 7px;border-radius:6px;background:var(--sl-accent-soft);color:var(--sl-cobalt);font-size:10px;font-weight:850;white-space:nowrap}
+#stockland-app .sl-sop-row-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:230px}
+#stockland-app .sl-sop-row-actions .sl-btn{min-height:29px;padding:5px 8px;font-size:9px}
+#stockland-app .sl-sop-document-modal{width:min(1120px,97vw);max-width:1120px;max-height:92vh;display:flex;flex-direction:column;gap:10px;overflow:auto}
+#stockland-app .sl-sop-document-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:10px;border-bottom:1px solid var(--sl-line)}
+#stockland-app .sl-sop-document-head h2{margin:4px 0 7px;color:var(--sl-ink);font-size:clamp(17px,2vw,23px);line-height:1.35}
+#stockland-app .sl-sop-document-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--sl-muted);font-size:10px}
+#stockland-app .sl-sop-document-note{padding:9px 11px;border-radius:8px;background:var(--sl-panel-soft);color:var(--sl-muted);font-size:11px}
+#stockland-app .sl-sop-editor-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px;border:1px solid var(--sl-line);border-radius:9px;background:var(--sl-panel-soft)}
+#stockland-app .sl-sop-editor-toolbar button{min-height:31px;padding:5px 9px;border:1px solid var(--sl-line-strong);border-radius:7px;background:var(--sl-panel);color:var(--sl-text);font-size:11px;font-weight:750}
+#stockland-app .sl-sop-editor-toolbar button:hover{border-color:var(--sl-cobalt);color:var(--sl-cobalt)}
+#stockland-app .sl-sop-editor-toolbar span{flex:1 1 8px}
+#stockland-app .sl-sop-editor-toolbar select{min-height:31px;padding:5px 8px;border:1px solid var(--sl-line-strong);border-radius:7px;background:#fff;color:var(--sl-text);font-size:11px}
+#stockland-app .sl-sop-rich-editor,#stockland-app .sl-sop-read-document{min-height:48vh;max-height:58vh;overflow:auto;padding:24px clamp(16px,4vw,48px);border:1px solid var(--sl-line);border-radius:9px;background:#fff;color:#172b43;font-family:"Nyala","Noto Sans Ethiopic","Abyssinica SIL",serif;font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+#stockland-app .sl-sop-rich-editor:focus{outline:2px solid var(--sl-cobalt);outline-offset:1px}
+#stockland-app .sl-sop-rich-editor h1,#stockland-app .sl-sop-read-document h1{margin:20px 0 10px;font-size:1.5em;font-weight:850}
+#stockland-app .sl-sop-rich-editor h2,#stockland-app .sl-sop-read-document h2{margin:17px 0 8px;font-size:1.25em;font-weight:800}
+#stockland-app .sl-sop-rich-editor p,#stockland-app .sl-sop-read-document p{margin:0 0 10px}
+#stockland-app .sl-sop-rich-editor table,#stockland-app .sl-sop-read-document table{width:100%;border-collapse:collapse;margin:12px 0}
+#stockland-app .sl-sop-rich-editor td,#stockland-app .sl-sop-rich-editor th,#stockland-app .sl-sop-read-document td,#stockland-app .sl-sop-read-document th{padding:8px;border:1px solid #d8e0e9;text-align:start;vertical-align:top}
+#stockland-app .sl-sop-rich-editor ul,#stockland-app .sl-sop-rich-editor ol,#stockland-app .sl-sop-read-document ul,#stockland-app .sl-sop-read-document ol{padding-inline-start:28px;margin:8px 0}
+#stockland-app .sl-sop-revision-note input{max-width:100%}
+#stockland-app .sl-sop-history-modal{max-width:900px;width:min(900px,96vw);max-height:90vh;overflow:auto}
+#stockland-app [data-sop-row][hidden]{display:none!important}
+@media(max-width:900px){
+ #stockland-app .sl-sop-filter-tools{grid-template-columns:1fr 1fr}
+ #stockland-app .sl-sop-filter-tools .sl-hrlc-search{grid-column:1/-1}
+}
+@media(max-width:600px){
+ #stockland-app .sl-sop-library-intro{align-items:flex-start}
+ #stockland-app .sl-sop-filter-tools{grid-template-columns:1fr}
+ #stockland-app .sl-sop-filter-tools .sl-hrlc-search{grid-column:auto}
+ #stockland-app .sl-sop-document-modal{width:99vw;max-height:96vh;padding:12px}
+ #stockland-app .sl-sop-rich-editor,#stockland-app .sl-sop-read-document{min-height:55vh;padding:13px;font-size:14px}
+ #stockland-app .sl-sop-row-actions{min-width:0}
+}
