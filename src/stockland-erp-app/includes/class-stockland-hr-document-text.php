@@ -123,45 +123,134 @@ final class Stockland_HR_Document_Text {
 		if ( ! self::docx_supported() ) {
 			return new WP_Error( 'hr_docx_unavailable', 'This server cannot write Word documents (the PHP zip extension is missing).', array( 'status' => 503 ) );
 		}
-		$paragraphs = '';
-		foreach ( explode( "\n", self::normalise( $text ) ) as $line ) {
-			$size = 0;
-			if ( 0 === strpos( $line, '## ' ) ) {
-				$line = substr( $line, 3 );
-				$size = 28;
-			} elseif ( 0 === strpos( $line, '# ' ) ) {
-				$line = substr( $line, 2 );
-				$size = 34;
-			}
-			$props = $size ? '<w:rPr><w:b/><w:sz w:val="' . (int) $size . '"/></w:rPr>' : '';
-			$runs  = '';
-			foreach ( explode( "\t", $line ) as $i => $part ) {
-				$runs .= ( $i > 0 ? '<w:r><w:tab/></w:r>' : '' ) . ( '' === $part ? '' : '<w:r>' . $props . '<w:t xml:space="preserve">' . htmlspecialchars( $part, ENT_XML1 | ENT_QUOTES, 'UTF-8' ) . '</w:t></w:r>' );
-			}
-			$paragraphs .= '<w:p>' . $runs . '</w:p>';
+		$normal = self::normalise( $text );
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $normal, 'UTF-8' ) : strlen( $normal );
+		if ( '' === trim( $normal ) || $length > self::MAX_CHARS ) {
+			return new WP_Error( 'hr_docx_content_invalid', 'Document text must not be empty and may not exceed 200,000 characters.', array( 'status' => 400 ) );
 		}
-		$document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' . self::W_NS . '"><w:body>' . $paragraphs . '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
-		$types    = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
-		$rels     = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-		$temp     = tempnam( sys_get_temp_dir(), 'stockland-docx-' );
+		$body = '';
+		$table_rows = array();
+		$flush_table = static function () use ( &$body, &$table_rows ) {
+			if ( empty( $table_rows ) ) {
+				return;
+			}
+			$borders = '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="CBD5E1"/><w:left w:val="single" w:sz="4" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:color="CBD5E1"/><w:right w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideV w:val="single" w:sz="4" w:color="CBD5E1"/></w:tblBorders>';
+			$table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' . $borders . '<w:tblLayout w:type="autofit"/></w:tblPr>';
+			foreach ( $table_rows as $row ) {
+				$table .= '<w:tr>';
+				foreach ( $row as $cell ) {
+					$table .= '<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr>' . self::paragraph_xml( $cell ) . '</w:tc>';
+				}
+				$table .= '</w:tr>';
+			}
+			$body .= $table . '</w:tbl>';
+			$table_rows = array();
+		};
+		foreach ( explode( "\n", $normal ) as $line ) {
+			if ( preg_match( '/^\s*\|(.+)\|\s*$/u', $line, $match ) ) {
+				$cells = array_map( 'trim', explode( '|', trim( $match[1] ) ) );
+				$separator = ! empty( $cells );
+				foreach ( $cells as $cell ) {
+					if ( ! preg_match( '/^:?-{3,}:?$/', $cell ) ) {
+						$separator = false;
+						break;
+					}
+				}
+				if ( ! $separator ) {
+					$table_rows[] = $cells;
+				}
+				continue;
+			}
+			$flush_table();
+			$body .= self::paragraph_xml( $line );
+		}
+		$flush_table();
+		$document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' . self::W_NS . '"><w:body>' . $body . '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
+		$types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+		$rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+		$temp = tempnam( sys_get_temp_dir(), 'stockland-docx-' );
 		if ( false === $temp ) {
 			return new WP_Error( 'hr_docx_temp_failed', 'A temporary file for the document could not be created.', array( 'status' => 503 ) );
 		}
+		if ( ! @chmod( $temp, 0600 ) ) {
+			wp_delete_file( $temp );
+			return new WP_Error( 'hr_docx_temp_permissions_failed', 'The temporary document permissions could not be protected.', array( 'status' => 503 ) );
+		}
 		$zip = new ZipArchive();
 		if ( true !== $zip->open( $temp, ZipArchive::OVERWRITE ) ) {
-			@unlink( $temp );
+			wp_delete_file( $temp );
 			return new WP_Error( 'hr_docx_build_failed', 'The Word document could not be built.', array( 'status' => 500 ) );
 		}
 		$zip->addFromString( '[Content_Types].xml', $types );
 		$zip->addFromString( '_rels/.rels', $rels );
 		$zip->addFromString( 'word/document.xml', $document );
 		$closed = $zip->close();
-		$bytes  = $closed ? file_get_contents( $temp ) : false;
-		@unlink( $temp );
+		$bytes = $closed ? file_get_contents( $temp ) : false;
+		wp_delete_file( $temp );
 		if ( ! is_string( $bytes ) || '' === $bytes ) {
 			return new WP_Error( 'hr_docx_build_failed', 'The Word document could not be built.', array( 'status' => 500 ) );
 		}
 		return $bytes;
+	}
+
+	/**
+	 * Builds a Unicode-safe Word paragraph from lightweight editor markup.
+	 *
+	 * @param string $line Paragraph text.
+	 * @return string WordprocessingML paragraph.
+	 */
+	private static function paragraph_xml( $line ) {
+		$style = '';
+		$prefix = '';
+		if ( 0 === strpos( $line, '# ' ) ) {
+			$line = substr( $line, 2 );
+			$style = '<w:pStyle w:val="Heading1"/>';
+		} elseif ( 0 === strpos( $line, '## ' ) ) {
+			$line = substr( $line, 3 );
+			$style = '<w:pStyle w:val="Heading2"/>';
+		} elseif ( preg_match( '/^[-*•]\s+/u', $line ) ) {
+			$line = preg_replace( '/^[-*•]\s+/u', '', $line );
+			$prefix = '• ';
+		} elseif ( preg_match( '/^(\d+)[.)]\s+/u', $line, $match ) ) {
+			$prefix = $match[1] . '. ';
+			$line = preg_replace( '/^\d+[.)]\s+/u', '', $line );
+		}
+		$paragraph_properties = $style . '<w:spacing w:after="120" w:line="276" w:lineRule="auto"/>';
+		$xml = '<w:p><w:pPr>' . $paragraph_properties . '</w:pPr>';
+		$parts = explode( "\t", $prefix . $line );
+		foreach ( $parts as $index => $part ) {
+			if ( $index > 0 ) {
+				$xml .= '<w:r><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Nyala" w:cs="Nyala"/><w:lang w:val="am-ET"/></w:rPr><w:tab/></w:r>';
+			}
+			if ( '' === $part ) {
+				continue;
+			}
+			$tokens = preg_split( '/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*)/u', $part, -1, PREG_SPLIT_DELIM_CAPTURE );
+			foreach ( (array) $tokens as $token ) {
+				$bold = false;
+				$italic = false;
+				$underline = false;
+				if ( strlen( $token ) >= 4 && 0 === strpos( $token, '**' ) && '**' === substr( $token, -2 ) ) {
+					$bold = true;
+					$token = substr( $token, 2, -2 );
+				} elseif ( strlen( $token ) >= 4 && 0 === strpos( $token, '__' ) && '__' === substr( $token, -2 ) ) {
+					$underline = true;
+					$token = substr( $token, 2, -2 );
+				} elseif ( strlen( $token ) >= 2 && '*' === $token[0] && '*' === substr( $token, -1 ) ) {
+					$italic = true;
+					$token = substr( $token, 1, -1 );
+				}
+				if ( '' === $token ) {
+					continue;
+				}
+				$properties = '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Nyala" w:cs="Nyala"/><w:lang w:val="am-ET"/>';
+				if ( $bold ) { $properties .= '<w:b/>'; }
+				if ( $italic ) { $properties .= '<w:i/>'; }
+				if ( $underline ) { $properties .= '<w:u w:val="single"/>'; }
+				$xml .= '<w:r><w:rPr>' . $properties . '</w:rPr><w:t xml:space="preserve">' . htmlspecialchars( $token, ENT_XML1 | ENT_QUOTES, 'UTF-8' ) . '</w:t></w:r>';
+			}
+		}
+		return $xml . '</w:p>';
 	}
 
 	/**

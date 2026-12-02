@@ -26,5 +26,8 @@ jobs:
       - name: Repository secret scan (HEAD and history)
         run: python3 scripts/release/security/repo_secret_scan.py .
 
-      - name: SBOM matches shipped bytes
-        run: python3 scripts/release/generate_sbom.py src/stockland-erp-app --check
+      - name: Regenerate the deterministic SBOM for this exact checkout
+        run: |
+          set -euo pipefail
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app --check

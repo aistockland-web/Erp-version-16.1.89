@@ -46,8 +46,8 @@
   "sop_resources": {
     "count": 24,
     "payload_integrity": "PASS",
-    "approval_status": "DRAFT_NOT_APPROVED",
-    "approval_note": "24-document payload integrity was verified, but the HR Resource Pack Acceptance Register (26 Oct 2026) records the materials as drafts pending Owner, process-owner and professional review. File integrity is not business-policy or legal approval."
+    "approval_status": "OWNER_APPROVED",
+    "approval_note": "The 24 bundled Amharic ERP SOPs are Owner-approved per the Owner decision recorded on 2 December 2026. They are available in HR for editing and controlled revision; no per-SOP legal evidence submission or additional approval ceremony is required. This decision does not supersede separate legal evidence requirements for statutory payroll rules or private personnel records."
   },
   "file_inventory": {
     "count": 128,
@@ -698,7 +698,7 @@
   "installation_repair": {
     "version": "16.2.16",
     "fixes": [
-      "One-click WordPress System Control runner for sequential Core \u2192 Finance \u2192 HR setup",
+      "One-click WordPress System Control runner for sequential Core → Finance → HR setup",
       "Protected HR/Payroll continuation in System Control",
       "Bounded 160-step setup browser runner",
       "HR structural-gap progress detection",

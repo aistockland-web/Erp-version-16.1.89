@@ -78,3 +78,12 @@
 
 ## Unreleased
 - Payroll: no Ethiopian PAYE, employee-pension or allowance schedule is shipped as a current default. Payroll calculation, finalization and posting remain fail-closed until exact official instruments, effective dates, qualified independent review and separate Owner ratification are recorded. An Owner declaration alone is not legal review; see `docs/hr/PAYROLL_RELEASE_RULES.md`.
+
+
+## 16.2.18 — Owner-approved SOP library and workspace appearance (2 December 2026)
+
+- Corrected the 24 bundled Amharic ERP SOPs to reflect the Owner approval already recorded for this project; no additional SOP legal evidence or approval round is introduced.
+- Migrate the bundled SOP DOCX files idempotently into the existing encrypted HR document vault and provide in-ERP Amharic/English editing, search, language filter, action menu and revision history.
+- Publish authorized SOP revisions as new approved versions; retain prior versions as superseded and audit the server-side revision. Generate authenticated Word DOCX downloads on the server.
+- Add access-pointer sharing and preserve the separate approval controls for confidential HR personnel resources and legal payroll rules.
+- Add four workspace themes: Blue, Orange, Purple and Leaf Green.
