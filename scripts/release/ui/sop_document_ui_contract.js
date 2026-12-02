@@ -30,6 +30,7 @@ const code = [
   cut('function bindSopLibrary(){', 'function hrlcLifecycleLists(d){'),
   'window.__sopHtml=hrlcSopLibrary({sops:{items:' + JSON.stringify(items) + '}});',
   cut('const slThemeOptions=[', 'function openThemePicker'),
+  cut('function openThemePicker(){', '// Business dates must follow the browser/operator local calendar, not UTC.'),
   'window.__themeIds=slThemeOptions.map(x=>x.id);window.__toolbarHtml=documentEditorToolbarHtml();'
 ].join('\n');
 let failures = 0;
@@ -74,6 +75,9 @@ const check = (label, ok, detail) => {
     await page.evaluate(() => window.__actions.some(x => x[0] === 'history' && x[1] === 'STK-ERP-SOP-001')));
   const themes = await page.evaluate(() => window.__themeIds);
   check('exact four theme choices exist', themes.join(',') === 'blue,orange,purple,leaf', themes);
+  await page.evaluate(() => { document.body.removeAttribute('data-sl-theme'); openThemePicker(); });
+  check('Blue is visibly selected when no prior palette preference exists', await page.$eval('[data-sl-theme-choice="blue"]', el => el.classList.contains('active') && el.getAttribute('aria-pressed') === 'true'));
+  await page.click('#slThemeClose');
   check('document toolbar provides common authoring controls',
     /data-doc-command="bold"/.test(await page.evaluate(() => window.__toolbarHtml)) &&
     /data-doc-command="h1"/.test(await page.evaluate(() => window.__toolbarHtml)) &&
