@@ -53,3 +53,18 @@ The SOP decision itself does not create a new legal-evidence or Owner approval g
 ## Release and deployment boundary
 
 The application version remains **16.2.18**. The installer is rebuilt from the exact verified source commit and receives its own package SHA-256 and provenance receipt. GitHub release publication does not install the plugin, migrate a live database or deploy to production.
+
+
+## Production private-document key management
+
+The existing HR document vault intentionally fails closed unless a 32-byte AES-256-GCM keyring and private storage directory are configured in wp-config.php. The production directory must be outside the document root, absolute, owner-only (0700), writable by PHP and free of symlink components. Example configuration (use a real path outside the public web root and a separately generated key; never use the CI key):
+
+```php
+define( 'STOCKLAND_PRIVATE_VAULT_DIR', '/absolute/private/path/stockland-hr-vault' );
+define( 'STOCKLAND_PRIVATE_VAULT_KEYRING', array(
+    'stockland-2026-01' => '64-hex-character-secret-key-generated-and-backed-up-out-of-band',
+) );
+define( 'STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID', 'stockland-2026-01' );
+```
+
+Generate key material outside source control with a cryptographically secure generator, retain it in the organization's approved secrets/key backup system, and keep retired key IDs in the keyring until all ciphertext using them has been rotated and backup recovery is verified. Never put the key in Git, ERP settings, database rows or build artifacts. The disposable CI workflow provisions a random run-scoped test key and a /tmp vault outside its WordPress document root, sets directory permissions to 0700, and removes that directory when the job ends; this does not configure or replace production secrets.
