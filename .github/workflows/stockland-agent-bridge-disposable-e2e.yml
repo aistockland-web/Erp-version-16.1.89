@@ -12,6 +12,7 @@ on:
       - ci/qa/test_intelligent_agent_bridge_contract.py
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
+      - scripts/release/tests/intelligent_layer_package_contract.py
       - .github/workflows/stockland-16-2-18-fail-closed-security.yml
       - .github/workflows/master-installer-security-gates.yml
       - .github/workflows/stockland-agent-bridge-disposable-e2e.yml
@@ -26,6 +27,7 @@ on:
       - ci/qa/test_intelligent_agent_bridge_contract.py
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
+      - scripts/release/tests/intelligent_layer_package_contract.py
       - .github/workflows/stockland-16-2-18-fail-closed-security.yml
       - .github/workflows/master-installer-security-gates.yml
       - .github/workflows/stockland-agent-bridge-disposable-e2e.yml

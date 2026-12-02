@@ -10,6 +10,7 @@ on:
       - ci/qa/agent_bridge_integration.php
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
+      - scripts/release/tests/intelligent_layer_package_contract.py
       - src/stockland-erp-app/includes/rest/class-rest-app.php
       - src/stockland-erp-app/assets/app.js
       - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
@@ -23,6 +24,7 @@ on:
       - ci/qa/agent_bridge_integration.php
       - ci/qa/test_document_intake_contract.py
       - ci/qa/test_agent_platform_room_contract.py
+      - scripts/release/tests/intelligent_layer_package_contract.py
       - src/stockland-erp-app/includes/rest/class-rest-app.php
       - src/stockland-erp-app/assets/app.js
       - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md

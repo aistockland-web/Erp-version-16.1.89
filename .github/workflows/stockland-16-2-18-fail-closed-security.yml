@@ -8,6 +8,7 @@ on:
     paths:
       - "src/stockland-erp-app/**"
       - "scripts/release/security/**"
+      - "scripts/release/tests/intelligent_layer_package_contract.py"
       - "ci/qa/agent_bridge_integration.php"
       - "ci/qa/test_intelligent_agent_bridge_contract.py"
       - "ci/qa/test_document_intake_contract.py"
@@ -20,6 +21,7 @@ on:
     paths:
       - "src/stockland-erp-app/**"
       - "scripts/release/security/**"
+      - "scripts/release/tests/intelligent_layer_package_contract.py"
       - "ci/qa/agent_bridge_integration.php"
       - "ci/qa/test_intelligent_agent_bridge_contract.py"
       - "ci/qa/test_document_intake_contract.py"

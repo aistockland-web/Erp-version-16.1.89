@@ -109,37 +109,32 @@ class IntelligentLayerInstallerContract(unittest.TestCase):
             for pattern in secret_patterns:
                 self.assertIsNone(pattern.search(payload), f"possible credential in {path}")
 
-    def test_worker_uses_only_two_live_read_operations_and_keeps_intake_disabled(self) -> None:
+    def test_worker_connects_only_report_read_and_keeps_other_operations_disabled(self) -> None:
         workflow = self.bundle["src/workflow.js"].decode("utf-8")
         entry = self.bundle["src/index.js"].decode("utf-8")
         security = self.bundle["src/security.js"].decode("utf-8")
         self.assertIn("ERP_REPORT_READ", workflow)
-        self.assertIn("ERP_INVENTORY_SUMMARY_READ", workflow)
+        self.assertNotIn("ERP_INVENTORY_SUMMARY_READ", workflow)
         self.assertIn("WAITING_FOR_ERP_BRIDGE", workflow)
 
         allowlist_match = re.search(
-            r"const allowedOperations = new Set\(\[(.*?)\]\);",
+            r"const allowedOperations = new Set\\(\\[(.*?)\\]\\);",
             security,
             re.S,
         )
         self.assertIsNotNone(allowlist_match)
         allowed_operations = set(re.findall(r'"([A-Z_]+)"', allowlist_match.group(1)))
-        self.assertEqual(
-            allowed_operations,
-            {
-                "INTAKE_VALIDATE",
-                "ERP_REPORT_READ",
-                "ERP_INVENTORY_SUMMARY_READ",
-                "RECONCILIATION_SCAN",
-            },
-        )
-        self.assertNotIn("INTAKE_VALIDATE", workflow)
-        self.assertNotIn("RECONCILIATION_SCAN", workflow)
-        self.assertIn(
-            'if (operation !== "ERP_REPORT_READ" && !isInventoryRead)',
-            workflow,
-        )
-        self.assertNotRegex(workflow + entry, r"(?i)\b(?:INSERT|UPDATE|DELETE)\s+INTO\s+wp_")
+        self.assertEqual(allowed_operations, {"ERP_REPORT_READ"})
+
+        worker_sources = workflow + entry + security
+        for disabled_operation in (
+            "INTAKE_VALIDATE",
+            "ERP_INVENTORY_SUMMARY_READ",
+            "RECONCILIATION_SCAN",
+        ):
+            self.assertNotIn(disabled_operation, worker_sources)
+        self.assertIn('if (operation !== "ERP_REPORT_READ")', workflow)
+        self.assertNotRegex(workflow + entry, r"(?i)\\b(?:INSERT|UPDATE|DELETE)\\s+INTO\\s+wp_")
         self.assertNotIn("mysql.createConnection", workflow + entry)
 
     def test_package_is_private_source_not_a_direct_provider_client(self) -> None:
