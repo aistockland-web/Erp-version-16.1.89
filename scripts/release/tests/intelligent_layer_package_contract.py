@@ -117,13 +117,9 @@ class IntelligentLayerInstallerContract(unittest.TestCase):
         self.assertNotIn("ERP_INVENTORY_SUMMARY_READ", workflow)
         self.assertIn("WAITING_FOR_ERP_BRIDGE", workflow)
 
-        allowlist_match = re.search(
-            r"const allowedOperations = new Set\\(\\[(.*?)\\]\\);",
-            security,
-            re.S,
-        )
-        self.assertIsNotNone(allowlist_match)
-        allowed_operations = set(re.findall(r'"([A-Z_]+)"', allowlist_match.group(1)))
+        allowlist_start = security.index("const allowedOperations = new Set([")
+        allowlist_end = security.index("]);", allowlist_start)
+        allowed_operations = set(re.findall(r'"([A-Z_]+)"', security[allowlist_start:allowlist_end]))
         self.assertEqual(allowed_operations, {"ERP_REPORT_READ"})
 
         worker_sources = workflow + entry + security
@@ -134,7 +130,7 @@ class IntelligentLayerInstallerContract(unittest.TestCase):
         ):
             self.assertNotIn(disabled_operation, worker_sources)
         self.assertIn('if (operation !== "ERP_REPORT_READ")', workflow)
-        self.assertNotRegex(workflow + entry, r"(?i)\\b(?:INSERT|UPDATE|DELETE)\\s+INTO\\s+wp_")
+        self.assertNotRegex(workflow + entry, r"(?i)\b(?:INSERT|UPDATE|DELETE)\s+INTO\s+wp_")
         self.assertNotIn("mysql.createConnection", workflow + entry)
 
     def test_package_is_private_source_not_a_direct_provider_client(self) -> None:
