@@ -136,6 +136,12 @@ jobs:
           npm ci --prefix ci/cssqa --ignore-scripts --no-audit --no-fund
           NODE_PATH="$PWD/ci/cssqa/node_modules" node ci/qa/check-css-postcss.js "$PWD/src/stockland-erp-app" --scope baseline
 
+      - name: Regenerate exact-source SBOM before package assembly
+        run: |
+          set -euo pipefail
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app --check
+
       - name: Build installer from the exact source tree under test
         run: |
           set -euo pipefail

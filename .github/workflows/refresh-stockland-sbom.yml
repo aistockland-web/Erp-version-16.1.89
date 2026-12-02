@@ -1,6 +1,12 @@
 name: Stockland exact-source SBOM refresh
 
 on:
+  push:
+    branches: ['delivery/**']
+    paths:
+      - 'src/stockland-erp-app/**'
+      - 'scripts/release/generate_sbom.py'
+      - '.github/workflows/refresh-stockland-sbom.yml'
   pull_request:
     paths:
       - 'src/stockland-erp-app/**'
