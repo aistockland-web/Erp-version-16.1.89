@@ -821,3 +821,35 @@ Despite the previous execution note saying only `ERP_REPORT_READ` was connected,
 
 ### Durable execution record
 The Notion workspace's free block limit rejected the attempted insertion into the existing Cloudflare/16.2.18 page. No Notion content changed and no retry was made. This repository execution plan and PR #164 are the durable records for the corrective target.
+
+
+## Execution target — disabled-operation contract regression and exact-head CI repair (2 December 2026)
+
+### Opening refs and boundaries
+- Work branch opening HEAD: `a9393311f3dc4a0d30b1911581114db889495ccf`; parent: `9f8cd3c5559d344fa11c119615f7829c732b3909`.
+- Canonical delivery branch HEAD: `bc8074c224b3bd200b3dddaf63b5f491545f2289`; merge base: `2fec5bae0af45180e57e93965405c117e0114710`; compare: 106 commits ahead / 11 behind.
+- PR #164 is OPEN, Draft and unmerged. Its recorded base snapshot remains `471bfc55a4100b2b3fe330de305c50e3f3941515`; do not rebase, synchronize, merge or copy canonical installer bytes.
+- Protected Owner reference remains artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. Never rebuild, replace or change this artifact or digest.
+
+### Exact-head Actions on a939331
+- Stockland Intelligent Layer [run #46818500054](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46818500054): Worker security/local binding job PASS; WordPress read-only bridge contract job FAIL.
+- Master-installer WordPress verification [run #46818500070](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46818500070): Windows branch-folder contract PASS; five MariaDB/MySQL + PHP 8.3/8.4 static-safety jobs FAIL before package build/install/browser/business/backup/upgrade steps.
+- Source-only disposable WordPress bridge E2E [run #46818500043](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46818500043): four MariaDB/MySQL × PHP 8.3/8.4 static-contract jobs FAIL before WordPress installation/integration.
+- PHP 8.3/8.4 security/runtime [run #46818500081](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46818500081): PASS.
+- Fail-closed security [run #46818500062](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46818500062): PASS.
+- Full logs for every failed job were read. All failures share one stale assertion in `ci/qa/test_document_intake_contract.py`: it expected `INTAKE_VALIDATE` to appear in Worker ingress even though the corrected implementation now accepts exactly `ERP_REPORT_READ`. This is a regression-test expectation defect, not a runtime failure. No WordPress integration or business E2E step ran in the failed workflows.
+
+### Targeted correction
+1. Change the document-intake static contract test to keep `INTAKE_VALIDATE` as a disabled future operation contract while asserting that Worker ingress accepts exactly `ERP_REPORT_READ` and rejects `INTAKE_VALIDATE`, `ERP_INVENTORY_SUMMARY_READ`, `RECONCILIATION_SCAN` and unknown operations.
+2. Preserve the defensive Workflow `WAITING_FOR_ERP_BRIDGE` fallback for legacy/invalid events. No intake, inventory bridge, reconciliation or business-posting operation is enabled.
+3. Recheck the recursive aggregate-response privacy deny-list and synthetic self-checks for names, usernames, user/WP IDs, contact/person identifiers, phone/mobile/email/address and actor/approver attribution. Extend only if a concrete uncovered key pattern is found.
+4. Ensure test-only changes trigger the relevant PR and push workflows: master WordPress verification, source-only bridge E2E, Intelligent Layer, PHP runtime/security and fail-closed security.
+5. Run focused Python/Node/PHP checks, then all five exact-head Actions workflows. Read every failed job log, repair the root cause and rerun. Do not carry prior-head PASS results forward.
+
+### Safety and owner prerequisites
+- All tests use the disposable WordPress site and synthetic QA fixtures only.
+- WordPress/PHP/MySQL remains the only ERP system of record; no Worker direct MySQL access. D1 remains metadata-only.
+- No secrets, dedicated service user, capability assignment, Application Password, D1 database, Workflow resource or deployment is provisioned.
+- The actual hosting path's support for authenticated HTTPS server-to-server requests remains OWNER INPUT. Do not bypass provider security controls.
+- Daily POS, Product Master and Receiving remain separate; the assigned Branch Manager remains the final and sole Daily POS release approver.
+- No production data, PII, private HR data, live business transaction, paid service/model spend, protected installer change, merge, formal release, installation or production deployment.
