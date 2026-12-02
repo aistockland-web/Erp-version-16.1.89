@@ -173,12 +173,12 @@ final class Stockland_HR_Document_Text {
 			return new WP_Error( 'hr_docx_temp_failed', 'A temporary file for the document could not be created.', array( 'status' => 503 ) );
 		}
 		if ( ! @chmod( $temp, 0600 ) ) {
-			@unlink( $temp );
+			wp_delete_file( $temp );
 			return new WP_Error( 'hr_docx_temp_permissions_failed', 'The temporary document permissions could not be protected.', array( 'status' => 503 ) );
 		}
 		$zip = new ZipArchive();
 		if ( true !== $zip->open( $temp, ZipArchive::OVERWRITE ) ) {
-			@unlink( $temp );
+			wp_delete_file( $temp );
 			return new WP_Error( 'hr_docx_build_failed', 'The Word document could not be built.', array( 'status' => 500 ) );
 		}
 		$zip->addFromString( '[Content_Types].xml', $types );
@@ -186,7 +186,7 @@ final class Stockland_HR_Document_Text {
 		$zip->addFromString( 'word/document.xml', $document );
 		$closed = $zip->close();
 		$bytes = $closed ? file_get_contents( $temp ) : false;
-		@unlink( $temp );
+		wp_delete_file( $temp );
 		if ( ! is_string( $bytes ) || '' === $bytes ) {
 			return new WP_Error( 'hr_docx_build_failed', 'The Word document could not be built.', array( 'status' => 500 ) );
 		}
