@@ -1895,7 +1895,7 @@ function hrlcSopLibrary(d){
  }).join('');
  const body='<div class="sl-sop-intro"><div><span class="sl-eyebrow">CONTROLLED DOCUMENTS</span><b>Owner-approved ERP policies and procedures</b><p>The 24 supplied SOPs are approved for use. Edit in the ERP, publish a new version, and retain the complete revision history. No additional SOP evidence or approval step is required.</p></div><span class="sl-pill ok">24 APPROVED SOPs</span></div>'
   +(data.error?'<div class="sl-notice sl-danger-block">SOP library could not be loaded: '+hrlcEsc(data.error)+'</div>':'')
-  +'<div class="sl-sop-toolbar"><label class="sl-hrlc-search"><span class="sl-hrlc-search-icon" aria-hidden="true">⌕</span><input id="hrlcSopSearch" type="search" aria-label="Search ERP SOPs" placeholder="Search by document title, code, owner or content" autocomplete="off"></label>'
+  +'<div class="sl-sop-toolbar"><label class="sl-hrlc-search"><span class="sl-hrlc-search-icon" aria-hidden="true">⌕</span><input id="hrlcSopSearch" type="search" aria-label="Search ERP SOPs" placeholder="Search by document title, code, owner or summary" autocomplete="off"></label>'
   +'<select id="hrlcSopLanguageFilter" aria-label="Filter SOP language"><option value="all">All languages</option><option value="am">Amharic</option><option value="en">English / bilingual</option></select>'
   +'<span id="hrlcSopCount" class="sl-hrlc-module-count">'+items.length+' documents</span></div>'
   +'<div id="hrlcSopGrid" class="sl-sop-list">'+(cards||'<div class="sl-empty">No SOP documents are available to this role.</div>')+'</div>';
