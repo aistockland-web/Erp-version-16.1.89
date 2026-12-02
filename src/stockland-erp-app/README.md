@@ -24,7 +24,7 @@ PHP 8.3 or 8.4 with `mysqli`, `zip`, `xmlreader`; MySQL 8 or MariaDB 10.6+ with 
 
 ## Items only your organisation can supply
 
-The software cannot supply these, and the app does not invent them: the qualified Ethiopian payroll/tax/pension rule register (effective-dated, approved), real compensation records, process-owner approval of the 24 SOPs, user/role/branch assignments, and opening stock/ledger balances.
+The software cannot supply these, and the app does not invent them: the qualified Ethiopian payroll/tax/pension rule register (effective-dated, approved), real compensation records, the Owner-approved 24 SOP library decision, user/role/branch assignments, and opening stock/ledger balances.
 
 ## Application scope
 
@@ -85,7 +85,7 @@ The rotate operation re-encrypts a verified object to the configured active key.
 
 ## SOP library
 
-The 24 embedded Amharic-first DOCX resources passed byte/hash/container-integrity checks. The controlled manifest marks all 24 as `DRAFT_NOT_APPROVED`; Owner, process-owner and applicable professional reviews/approvals must be recorded before they are treated as approved SOPs. The Owner can edit and re-version the drafts in the HR library. File integrity and editability do not constitute operational or legal approval.
+The 24 embedded Amharic-first DOCX resources are Owner-approved for use. The ERP imports them into the encrypted HR document vault, where authorized Owner/Management users can edit Amharic or English text, publish a new approved version, view prior revisions and download server-generated Word documents. This general SOP approval does not replace separate legal evidence and ratification for statutory payroll rules, or the access controls for confidential employee records. Share actions distribute ERP access links, never public copies of private document bytes. See the Owner decision dated 2 December 2026 in docs/engineering/STOCKLAND_ERP_OWNER_DECISION_SOP_DOCUMENT_MANAGEMENT_AND_THEMES_2026-12-02.md.
 
 ## Verification evidence (build 16.2.18)
 

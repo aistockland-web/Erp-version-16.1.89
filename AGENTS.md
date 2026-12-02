@@ -1,5 +1,9 @@
 # CURRENT OWNER ENGINEERING DIRECTIVE — STOCKLAND ERP 16.2.18 (2026-11-28)
 
+## Owner correction — SOPs and ERP document management (2 December 2026)
+
+The Owner has approved the 24 supplied ERP SOPs for use. Do not ask for a second per-SOP sign-off, legal evidence bundle or additional engineering approval formality. Keep them in HR & People Operations, with Amharic/English editing, server-generated DOCX downloads, audited version history and secure ERP access-link sharing. Publish authorized SOP revisions as the next approved version while retaining the prior one. This does not relax effective-dated legal source/opinion and Owner ratification controls for Ethiopian statutory payroll rules, or confidentiality and approval controls for personal HR documents. See `docs/engineering/STOCKLAND_ERP_OWNER_DECISION_SOP_DOCUMENT_MANAGEMENT_AND_THEMES_2026-12-02.md`.
+
 This dated directive supersedes conflicting historical version-selection, execution-environment, and release-governance instructions elsewhere in this file. Preserve older notes as history; do not treat them as the active scope.
 
 ## Active product and source
@@ -146,7 +150,7 @@ The `.13/.15` Codespaces candidate smoke installs the exact locked 16.2.13 basel
 - HR attachments must be private, encrypted at rest, key-managed, role/location/object-scoped and download-audited before enabling production use. Do not expose PII in logs or artifacts.
 - No synthetic employee, salary, stock, sale, customer, payment or payroll transaction in live production. Synthetic fixtures only in isolated QA.
 - Never invent Ethiopian PAYE, pension, exemption, overtime, leave or final-settlement policy. Require official effective-dated sources and qualified Ethiopian legal/payroll review plus Owner/HR/Finance approval.
-- Preserve all 24 Amharic-first SOP payloads and their draft/approval state. A draft SOP is not legal authority. Do not fabricate a missing signed SOP, JD, contract, employee record or statutory source.
+- Preserve all 24 Amharic-first SOP payloads. Active Owner correction (2 Dec 2026): the 24 general ERP SOPs are already Owner-approved and must be represented as APPROVED in the product, imported into the HR document library, editable in Amharic/English, revision-controlled, audited and downloadable server-side. Do not invent an additional SOP evidence/approval ceremony. This does not alter legal evidence/Owner ratification required for statutory payroll rules, or private personnel-document approvals.
 - Never add WooCommerce, third-party POS/inventory, duplicate auth/roles, paid AI extensions, paid subscription agents or overlapping systems without a documented approved gap and compatibility tests.
 - Never disable/suppress PHPCS/WPCS, Semgrep, CodeQL, dependency/license/secret scanning, syntax tests or workflow jobs to obtain green CI.
 
@@ -207,7 +211,7 @@ First boot and rebuild must preserve existing marked source edits and all unrela
 
 After Codespaces preflight and source intake, proceed to the full resumable Stockland setup wizard and physical schema/data verification on disposable MariaDB 10.11 and MySQL 8.0.46 databases. The successful PR #83 smoke run did not advance the ERP setup wizard; its 12-table receipt is not full ERP schema acceptance. Continue with role/location allow-deny, inventory/warehouse, POS/cart, wholesale, transfers/receiving, procurement, AP/AR, expenses, cash/bank, GL/PLEDGER, reports/closing, HR lifecycle, two-period payroll, private vault/key lifecycle, browser/PWA, deep security, backup/restore and rollback.
 
-Use the latest explicit Owner schema/HR design decisions; resolve historical table-plan conflicts by exact decision/source/ERD review. Preserve legacy rows, four legacy HR/payroll source tables and all posted history until a reviewed migration, reconciliation, backup/restore, rollback and approval are evidenced. Do not hard-code table counts. Do not invent Ethiopian statutory policy or mark the 24 Amharic-first SOP drafts approved.
+Use the latest explicit Owner schema/HR design decisions; resolve historical table-plan conflicts by exact decision/source/ERD review. Preserve legacy rows, four legacy HR/payroll source tables and all posted history until a reviewed migration, reconciliation, backup/restore, rollback and approval are evidenced. Do not hard-code table counts. Do not invent Ethiopian statutory policy. The 24 general ERP SOPs are Owner-approved per the 2 Dec 2026 correction; keep their new controlled revision history. Statutory payroll rules and confidential personnel records retain their distinct evidence/approval controls.
 
 Build the final one-click plugin ZIP from the final canonical source commit, not from an unreviewed local folder or test artifact. Include one plugin root, release manifest, full per-file hashes, source commit/tree, dependency/license inventory, SBOM, build receipt, CI evidence, package size and independently calculated SHA-256 sidecar. Upload as a downloadable CI artifact for review. Formal publication, live installation and deployment require the applicable final Owner release decision.
 

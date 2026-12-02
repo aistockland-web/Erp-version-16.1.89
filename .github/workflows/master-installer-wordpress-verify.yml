@@ -125,6 +125,7 @@ jobs:
           node --check scripts/release/ui/rule_builder_unit.js
           node --check scripts/release/ui/hr_payroll_ui_acceptance.js
           node --check scripts/release/ui/share_dialog_unit.js
+          node --check scripts/release/ui/sop_document_ui_contract.js
           node --check scripts/release/ui/product_create_ui.js
           node --check scripts/release/ui/system_health_scope_contract.js
           node scripts/release/ui/system_health_scope_contract.js
@@ -134,6 +135,12 @@ jobs:
           node scripts/release/tests/pos_integration_hub_contract.js
           npm ci --prefix ci/cssqa --ignore-scripts --no-audit --no-fund
           NODE_PATH="$PWD/ci/cssqa/node_modules" node ci/qa/check-css-postcss.js "$PWD/src/stockland-erp-app" --scope baseline
+
+      - name: Regenerate exact-source SBOM before package assembly
+        run: |
+          set -euo pipefail
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app
+          python3 scripts/release/generate_sbom.py src/stockland-erp-app --check
 
       - name: Build installer from the exact source tree under test
         run: |
@@ -264,13 +271,15 @@ jobs:
           RULE_BUILDER_STATUS=${PIPESTATUS[0]}
           NODE_PATH=/tmp/stockland-playwright/node_modules node scripts/release/ui/share_dialog_unit.js 2>&1 | tee /tmp/share-dialog-unit.log
           SHARE_DIALOG_STATUS=${PIPESTATUS[0]}
+          NODE_PATH=/tmp/stockland-playwright/node_modules node scripts/release/ui/sop_document_ui_contract.js 2>&1 | tee /tmp/sop-document-ui.log
+          SOP_DOCUMENT_UI_STATUS=${PIPESTATUS[0]}
           NODE_PATH=/tmp/stockland-playwright/node_modules node scripts/release/ui/product_create_ui.js \
             http://127.0.0.1:8080 admin "$QA_PASSWORD" 2>&1 | tee /tmp/product-create-ui.log
           PRODUCT_CREATE_STATUS=${PIPESTATUS[0]}
           unset QA_PASSWORD
           set -e
-          if [[ "$UI_SMOKE_STATUS" -ne 0 || "$ADMIN_LAUNCHER_STATUS" -ne 0 || "$RULE_BUILDER_STATUS" -ne 0 || "$SHARE_DIALOG_STATUS" -ne 0 || "$PRODUCT_CREATE_STATUS" -ne 0 ]]; then
-            echo "Browser acceptance failed: ui_smoke=$UI_SMOKE_STATUS admin_launcher=$ADMIN_LAUNCHER_STATUS rule_builder=$RULE_BUILDER_STATUS share_dialog=$SHARE_DIALOG_STATUS product_create=$PRODUCT_CREATE_STATUS"
+          if [[ "$UI_SMOKE_STATUS" -ne 0 || "$ADMIN_LAUNCHER_STATUS" -ne 0 || "$RULE_BUILDER_STATUS" -ne 0 || "$SHARE_DIALOG_STATUS" -ne 0 || "$SOP_DOCUMENT_UI_STATUS" -ne 0 || "$PRODUCT_CREATE_STATUS" -ne 0 ]]; then
+            echo "Browser acceptance failed: ui_smoke=$UI_SMOKE_STATUS admin_launcher=$ADMIN_LAUNCHER_STATUS rule_builder=$RULE_BUILDER_STATUS share_dialog=$SHARE_DIALOG_STATUS sop_document_ui=$SOP_DOCUMENT_UI_STATUS product_create=$PRODUCT_CREATE_STATUS"
             exit 1
           fi
 
