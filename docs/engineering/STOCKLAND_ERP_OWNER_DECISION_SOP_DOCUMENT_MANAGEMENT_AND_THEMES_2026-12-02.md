@@ -48,7 +48,7 @@ Theme preference is presentation-only and local to the signed-in browser. It doe
 
 The existing 16.2.18 engineering and release checks remain in force for actual source/package changes: PHP lint, JS syntax, CSS source/build/minified parity, installer manifest integrity, disposable MariaDB/MySQL WordPress verification, HR E2E, security, repository secret scan and SBOM integrity.
 
-The SOP decision itself does not create a new legal-evidence or Owner approval gate. The disposable SOP E2E exercises initial migration, Amharic editing, new approved revision, immutable prior version, history, encrypted file storage, valid server-generated DOCX, audit events and rejection of a non-HR revision attempt.
+The SOP decision itself does not create a new legal-evidence or Owner approval gate. The disposable SOP E2E exercises initial migration, Amharic editing, new approved revision, immutable prior version, history, encrypted file storage, valid server-generated DOCX, audit events and rejection of a non-HR revision attempt. The browser UI contract runs on an intercepted same-origin HTTPS test route so theme selection and localStorage persistence are verified under browser security rules; it does not use a mock ERP dashboard or a remote service.
 
 ## Release and deployment boundary
 
