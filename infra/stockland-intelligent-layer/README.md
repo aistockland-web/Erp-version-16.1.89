@@ -6,12 +6,12 @@ This is a separate, source-only Cloudflare Worker/Workflows project for Stocklan
 
 - Public GET /health readiness response.
 - Signed POST /v1/dispatch intake using HMAC-SHA256, a timestamp window, a unique nonce, an idempotency key, and a SHA-256 hash of the exact raw body.
-- Strict request size and schema limits. Only an opaque ERP job ID and one of three allowlisted operation names are accepted; document content, employee/customer data, report rows, credentials and arbitrary prompts are rejected.
+- Strict request size and schema limits. Only an opaque ERP job ID and `ERP_REPORT_READ` are accepted; `INTAKE_VALIDATE`, `ERP_INVENTORY_SUMMARY_READ`, `RECONCILIATION_SCAN` and all other operation names are rejected at ingress. Document content, employee/customer data, report rows, credentials and arbitrary prompts are rejected.
 - D1 stores only request hashes, opaque job references, Workflow IDs, status metadata and nonce expiry.
-- The Workflow has two active read-only operations: ERP_REPORT_READ calls GET /wp-json/stockland/v16/agent/insights/; ERP_INVENTORY_SUMMARY_READ calls GET /wp-json/stockland/v16/agent/inventory-insights/. Both use a WordPress Application Password belonging to a separately provisioned service account.
-- The inventory route returns one aggregate row per authorized active branch/warehouse: active catalog SKU count, physical, reserved, available and in-transit units, plus over-reserved SKU count. It never returns SKU/product rows, transfer identifiers or person-level fields.
+- The Workflow has exactly one connected read-only operation: `ERP_REPORT_READ`, which calls GET /wp-json/stockland/v16/agent/insights/ using a WordPress Application Password belonging to a separately provisioned service account.
+- A separate WordPress-only inventory route returns scoped aggregate counts, but it is not called by the Worker; `ERP_INVENTORY_SUMMARY_READ` is not accepted by Worker dispatch and requires a separately approved later target before any external connection.
 - The WordPress route requires the custom stockland_use_agent_bridge capability and an active Stockland ERP profile. It reuses existing dashboard insight queries, respects the current user's branch/location scope, returns aggregate-only results and removes individual sale rows.
-- All other operations remain WAITING_FOR_ERP_BRIDGE; import validation, staging, reconciliation writes and all business posting operations are not connected.
+- All other operation names are rejected at Worker ingress. The Workflow keeps a defensive `WAITING_FOR_ERP_BRIDGE` fallback for any legacy/invalid event; intake validation, file ingestion, staging, reconciliation writes and all business posting operations remain disabled.
 
 ## Local development
 
@@ -86,9 +86,9 @@ The machine-readable contract is `contracts/document-intake.v1.json`. It is a sp
 - Product Master may only prepare its existing preview route. Existing Management/Owner commit authority remains; Product Master cannot set physical stock.
 - Receiving remains Management entry → separate Owner approval → active Warehouse Manager acceptance against an approved Central Warehouse PO. The document-intake layer cannot call the receive route; free-form legacy receipt creation/completion remains rejected.
 - Attachment bytes, message bodies, source identifiers and document content are not sent to the Worker, D1, execution logs or model prompts. File download stays disabled until an Owner-approved encrypted/private storage path, key rotation, recovery and encrypted-backup controls exist. Any later source identity and SHA-256 audit record belongs in the ERP-controlled audit store, not D1.
-- Worker `INTAKE_VALIDATE` remains `WAITING_FOR_ERP_BRIDGE`; the dispatch body remains only `erp_job_id` and `operation`. No generic SQL/CRUD route, direct MySQL access or business posting capability is introduced.
+- Worker ingress rejects `INTAKE_VALIDATE` and `RECONCILIATION_SCAN`; the dispatch body remains only `erp_job_id` and `operation`. No generic SQL/CRUD route, direct MySQL access or business posting capability is introduced.
 
-Enablement requires an approved Gmail runtime connector and label scope, a supported Drive connector and folder scope, approved encrypted private storage/recovery, explicit destination selection, ERP profile/location authorization, an ERP-controlled source audit record, and separate exact-head tests. Until those gates exist, document intake remains disabled; the only connected Worker operations are the two tested read-only routes.
+Enablement requires an approved Gmail runtime connector and label scope, a supported Drive connector and folder scope, approved encrypted private storage/recovery, explicit destination selection, ERP profile/location authorization, an ERP-controlled source audit record, and separate exact-head tests. Until those gates exist, document intake remains disabled; the only connected Worker operation is `ERP_REPORT_READ`.
 
 
 ## Included in the integrated Stockland ERP 16.2.18 installer

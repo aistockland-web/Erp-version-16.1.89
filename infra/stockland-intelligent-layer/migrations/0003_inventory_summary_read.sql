@@ -1,19 +1,12 @@
--- Add the second explicitly implemented read-only operation to metadata only.
--- Preserve existing execution rows; never add ERP business records or PII.
+-- Tighten the non-authoritative execution metadata ledger to the single connected report-read operation.
+-- The WordPress inventory endpoint is not connected to Worker dispatch; never add ERP business records or PII.
 
 BEGIN TRANSACTION;
 
 CREATE TABLE workflow_requests_new (
   idempotency_key TEXT PRIMARY KEY,
   erp_job_id TEXT NOT NULL UNIQUE,
-  operation TEXT NOT NULL CHECK (
-    operation IN (
-      'INTAKE_VALIDATE',
-      'ERP_REPORT_READ',
-      'ERP_INVENTORY_SUMMARY_READ',
-      'RECONCILIATION_SCAN'
-    )
-  ),
+  operation TEXT NOT NULL CHECK (operation IN ('ERP_REPORT_READ')),
   request_hash TEXT NOT NULL,
   workflow_instance_id TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL CHECK (

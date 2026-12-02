@@ -89,14 +89,17 @@ class AgentBridgeContractTests(unittest.TestCase):
         self.assertFalse(contract["approval_or_posting"])
         self.assertIn("sku", contract["response"]["forbidden_fields"])
         self.assertIn("employee", contract["response"]["forbidden_fields"])
-        self.assertEqual(contract["runtime"], "SOURCE_ONLY_NOT_DEPLOYED")
+        self.assertEqual(contract["runtime"], "WORDPRESS_ONLY_NOT_CONNECTED_TO_WORKER")
+        self.assertFalse(contract["worker_dispatch"]["enabled"])
+        self.assertIn("not accepted by Worker ingress", contract["worker_dispatch"]["reason"])
         self.assertEqual(contract["authorization"]["capability"], "stockland_use_agent_bridge")
         self.assertEqual(contract["authorization"]["scope"], "ACTIVE_BRANCH_OR_WAREHOUSE_ASSIGNMENTS_ONLY")
         self.assertEqual(contract["authorization"]["company_wide_roles_denied"], ["owner", "management", "auditor"])
         self.assertEqual(contract["authorization"]["allowed_query_parameters"], [])
         self.assertEqual(contract["response"]["catalog_count_total_semantics"], "GLOBAL_COUNT_ONCE")
         self.assertTrue(contract["response"]["no_row_level_data"])
-        self.assertIn("ERP_INVENTORY_SUMMARY_READ", self.inventory_migration)
+        self.assertIn("operation IN ('ERP_REPORT_READ')", self.inventory_migration)
+        self.assertNotIn("ERP_INVENTORY_SUMMARY_READ", self.inventory_migration)
         self.assertIn("workflow_requests_new", self.inventory_migration)
         self.assertIn("CREATE INDEX IF NOT EXISTS idx_workflow_requests_status_updated", self.inventory_migration)
         self.assertIn("CREATE INDEX IF NOT EXISTS idx_workflow_requests_updated_at", self.inventory_migration)
@@ -217,12 +220,13 @@ class AgentBridgeContractTests(unittest.TestCase):
             self.assertIn("purchase_order_required", legacy_method)
             self.assertIn("'status' => 409", legacy_method)
 
-    def test_external_intake_stays_disabled_until_its_own_bridge_contract_exists(self):
-        self.assertIn('"INTAKE_VALIDATE"', self.security)
-        self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.security)
-        self.assertIn('if (operation !== "ERP_REPORT_READ" && !isInventoryRead)', self.workflow)
-        self.assertIn('"ERP_INVENTORY_SUMMARY_READ"', self.security)
-        self.assertIn("isSafeInventoryPayload", self.workflow)
+    def test_external_intake_and_inventory_remain_disconnected_at_worker_ingress(self):
+        self.assertIn('const allowedOperations = new Set(["ERP_REPORT_READ"]);', self.security)
+        for operation in ("INTAKE_VALIDATE", "ERP_INVENTORY_SUMMARY_READ", "RECONCILIATION_SCAN"):
+            self.assertNotIn(f'"{operation}"', self.security)
+        self.assertIn('if (operation !== "ERP_REPORT_READ")', self.workflow)
+        for marker in ("ERP_INVENTORY_SUMMARY_READ", "buildInventoryInsightsUrl", "isSafeInventoryPayload", "inventory-insights"):
+            self.assertNotIn(marker, self.workflow)
         self.assertIn('status: "WAITING_FOR_ERP_BRIDGE"', self.workflow)
         for route in ("/import/daily-sales", "/import/products", "/accounting/purchase-orders"):
             self.assertNotIn(route, self.workflow)

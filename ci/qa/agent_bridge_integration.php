@@ -596,7 +596,7 @@ try {
 
 	WP_CLI::log( 'PASS valid HMAC, expiry, missing/invalid signature, replay, dedicated capability, active profile, location scope and aggregate-only response.' );
 	WP_CLI::log( 'PASS bounded WordPress wp_options nonce cleanup (100 expired entries per request).' );
-	WP_CLI::log( 'PASS PHP/Worker retail and inventory canonical HMAC test vectors.' );
+	WP_CLI::log( 'PASS PHP/Worker retail HMAC vector and WordPress-only inventory route HMAC vector.' );
 
 	$qa_http_base_url = trim( (string) getenv( 'STOCKLAND_QA_HTTP_BASE_URL' ) );
 	if ( '' !== $qa_http_base_url ) {
@@ -632,12 +632,14 @@ try {
 		$service_user_data               = get_userdata( $service_user );
 		stockland_agent_bridge_qa_assert( $service_user_data instanceof WP_User, 'The disposable bridge service account could not be loaded.' );
 
-		$http_inventory_path = $inventory_path . '/';
-		$http_headers = stockland_agent_bridge_qa_headers( array(), $secret, null, null, null, null, $http_inventory_path );
+		$http_retail_path = '/wp-json/stockland/v16/agent/insights/';
+		$http_query = array( 'period' => '7d' );
+		$http_query_string = http_build_query( $http_query, '', '&', PHP_QUERY_RFC3986 );
+		$http_headers = stockland_agent_bridge_qa_headers( $http_query, $secret, null, null, null, null, $http_retail_path );
 		$http_headers['Authorization'] = 'Basic ' . base64_encode( $service_user_data->user_login . ':' . $application_password_result[0] );
 		$http_headers['Accept']        = 'application/json';
 		$http_response = wp_remote_get(
-			untrailingslashit( $qa_http_base_url ) . $http_inventory_path,
+			untrailingslashit( $qa_http_base_url ) . $http_retail_path . '?' . $http_query_string,
 			array(
 				'timeout'     => 20,
 				'redirection' => 0,
@@ -653,22 +655,27 @@ try {
 		$redirect_by   = (string) wp_remote_retrieve_header( $http_response, 'x-redirect-by' );
 		stockland_agent_bridge_qa_assert(
 			200 === $http_status,
-			'Application Password Basic authentication did not authorize the signed read-only inventory route (HTTP ' . $http_status . '; Location: ' . $http_location . '; X-Redirect-By: ' . $redirect_by . ').'
+			'Application Password Basic authentication did not authorize the signed retail insights route (HTTP ' . $http_status . '; Location: ' . $http_location . '; X-Redirect-By: ' . $redirect_by . ').'
 		);
 		$http_body = json_decode( wp_remote_retrieve_body( $http_response ), true );
 		stockland_agent_bridge_qa_assert(
 			is_array( $http_body ),
 			'The HTTP Application Password response was not valid JSON (Content-Type: ' . (string) wp_remote_retrieve_header( $http_response, 'content-type' ) . '; body preview: ' . substr( wp_remote_retrieve_body( $http_response ), 0, 400 ) . ').'
 		);
-		$http_location_ids = array_map(
+		$http_branch_ids = array_map(
 			static function ( $row ) {
 				return (int) ( $row['location_id'] ?? 0 );
 			},
-			(array) ( $http_body['locations'] ?? array() )
+			(array) ( $http_body['branches'] ?? array() )
 		);
-		stockland_agent_bridge_qa_assert( array( $branch_one ) === $http_location_ids, 'The HTTP Application Password response escaped the service account location scope.' );
+		stockland_agent_bridge_qa_assert( array( $branch_one ) === $http_branch_ids, 'The HTTP Application Password response escaped the service account location scope.' );
+		stockland_agent_bridge_qa_assert( ! array_key_exists( 'recent_sales', $http_body ), 'The HTTP retail insights response exposed recent individual sales.' );
+		stockland_agent_bridge_qa_assert(
+			isset( $http_body['agent_contract']['mode'] ) && 'READ_ONLY_AGGREGATES' === $http_body['agent_contract']['mode'],
+			'The HTTP retail insights response did not declare aggregate-only mode.'
+		);
 		stockland_agent_bridge_qa_assert_no_private_keys( $http_body );
-		WP_CLI::log( 'PASS WordPress Application Password HTTP Basic authentication, signed HMAC, branch scope and aggregate-only response.' );
+		WP_CLI::log( 'PASS WordPress Application Password HTTP Basic authentication, signed retail insights HMAC, branch scope and aggregate-only response.' );
 	} else {
 		WP_CLI::log( 'NOT RUN WordPress Application Password HTTP path: STOCKLAND_QA_HTTP_BASE_URL was not supplied.' );
 	}

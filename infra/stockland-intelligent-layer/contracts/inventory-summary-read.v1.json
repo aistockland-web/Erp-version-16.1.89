@@ -6,7 +6,7 @@
   "route": "/wp-json/stockland/v16/agent/inventory-insights/",
   "side_effects": "NONE",
   "approval_or_posting": false,
-  "runtime": "SOURCE_ONLY_NOT_DEPLOYED",
+  "runtime": "WORDPRESS_ONLY_NOT_CONNECTED_TO_WORKER",
   "authorization": {
     "capability": "stockland_use_agent_bridge",
     "profile_status": "ACTIVE",
@@ -80,15 +80,8 @@
     ]
   },
   "worker_dispatch": {
-    "payload_fields": [
-      "erp_job_id",
-      "operation"
-    ],
-    "maximum_response_bytes": 65536,
-    "validates_exact_keys": true,
-    "validates_unique_location_ids": true,
-    "validates_consistent_catalog_count": true,
-    "validates_aggregate_totals": true
+    "enabled": false,
+    "reason": "ERP_INVENTORY_SUMMARY_READ is not accepted by Worker ingress. This separately scoped WordPress endpoint is not connected to the external Worker."
   },
   "persistence": {
     "d1": "OPAQUE_EXECUTION_METADATA_ONLY",

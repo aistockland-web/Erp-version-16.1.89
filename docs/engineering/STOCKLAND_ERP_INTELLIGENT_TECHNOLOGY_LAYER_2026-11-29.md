@@ -784,3 +784,40 @@ WordPress Application Passwords authenticate REST requests with HTTP Basic over 
 ### Notion and safety record
 - The existing Cloudflare/16.2.18 Notion page was fetched, but the attempted target-plan insertion was rejected because the Notion workspace has exhausted its free block allowance. No Notion content changed; this repository execution plan is the durable fallback for this target.
 - No production credentials/data, real business transaction, PII, private HR data, external model spend, Cloudflare resource, secret, Worker deployment, installer-reference mutation, merge, formal release, install or production deployment. WordPress/PHP/MySQL remains the only ERP system of record; D1 remains opaque metadata only; no generic SQL/CRUD or business-posting authority. Daily POS, Product Master and Receiving remain separate; the assigned Branch Manager remains the sole Daily POS release approver.
+
+
+## Execution update — exact-head matrix and external-operation scope correction (2 December 2026)
+
+### Verified source snapshot before this correction
+- Dedicated work branch HEAD: `9f8cd3c5559d344fa11c119615f7829c732b3909`.
+- Canonical delivery branch HEAD: `bc8074c224b3bd200b3dddaf63b5f491545f2289`; merge base `2fec5bae0af45180e57e93965405c117e0114710`; compare: 105 commits ahead / 11 behind.
+- PR #164 is OPEN, Draft and unmerged. Its API base snapshot remains `471bfc55a4100b2b3fe330de305c50e3f3941515`; do not rebase or synchronize automatically.
+- Protected Owner artifact remains `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`.
+
+### Exact-head Actions on 9f8cd3c — all PASS
+- [Master installer WordPress verification #46817321009](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46817321009) — PASS: Windows branch-folder contract plus MariaDB 10.11 / PHP 8.3, MariaDB 10.11 / PHP 8.4, MariaDB 11.4 / PHP 8.4, MySQL 8.0 / PHP 8.3 and MySQL 8.0 / PHP 8.4. The exact-source disposable install, business workflow regression, backup/restore drill, upgrade-path acceptance and browser smoke all passed. The separate “Build exact-head maintenance installer (Actions artifact only)” job was skipped for this push event; the verification matrix built and tested a distinct disposable package in its ephemeral runner. It did not modify or replace the Owner reference artifact.
+- [Stockland Intelligent Layer #46817321187](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46817321187) — PASS: Worker security/local bindings and WordPress read-only bridge contract.
+- [Disposable WordPress bridge E2E #46817321103](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46817321103) — PASS: MariaDB 10.11 and MySQL 8.0 × PHP 8.3 and 8.4, all four jobs.
+- [Fail-closed security #46817321214](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46817321214) — PASS on PHP 8.3 and 8.4.
+- [Runtime/security #46817321048](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46817321048) — PASS on PHP 8.3 and 8.4.
+- No job failed; therefore there was no failed-job log/root-cause repair in this snapshot. The E2E log contained an initial loopback readiness connection-refused probe before the local server started; the integration step subsequently passed. The successful lane confirmed HMAC expiry/missing/invalid/replay, capability, active profile, location scope, aggregate-only output, bounded nonce cleanup and PHP/Worker vectors. The Application Password HTTP Basic test in this prior snapshot exercised the WordPress-only inventory route, not the active retail insights route; the next commit corrects that coverage.
+
+### Scope mismatch found during source review
+Despite the previous execution note saying only `ERP_REPORT_READ` was connected, the actual Worker dispatch validator also accepted `ERP_INVENTORY_SUMMARY_READ`, `INTAKE_VALIDATE` and `RECONCILIATION_SCAN`; the Workflow actively called the WordPress inventory-insights route as a second read-only operation. This contradicts the current Owner instruction that **only `ERP_REPORT_READ` is connected** and all intake/reconciliation operations remain disabled at the external bridge. The passing tests on 9f8cd3c do not waive that scope correction.
+
+### Corrective implementation in this commit
+1. Restrict Worker ingress to exactly `ERP_REPORT_READ`; reject `INTAKE_VALIDATE`, `ERP_INVENTORY_SUMMARY_READ`, `RECONCILIATION_SCAN` and all other operation names before D1/Workflow creation.
+2. Remove the inventory URL/payload helpers from the Worker security module and remove the inventory dispatch branch from the Workflow. Keep a defensive `WAITING_FOR_ERP_BRIDGE` return for legacy/invalid Workflow events; only the retail insights URL is called.
+3. Retain the separately scoped WordPress inventory endpoint as a WordPress-only route contract and direct disposable regression test, but mark it explicitly not connected to the Worker. Restrict the D1 operation check to `ERP_REPORT_READ` only.
+4. Change the disposable Application Password HTTP Basic test to call the actual connected `GET /wp-json/stockland/v16/agent/insights/?period=7d` route and assert branch scope, aggregate-only mode, absence of `recent_sales` and absence of personal fields. The inventory route remains a separate direct WordPress test, not a Worker operation.
+5. Update the static/Node tests and runbook so no test or document claims multiple active Worker operations.
+
+### Acceptance for the corrected exact work-branch SHA
+- Repeat Intelligent Layer, disposable WordPress/PHP E2E, master-installer WordPress/PHP/database, PHP 8.3/8.4 runtime/security and fail-closed security workflows on the corrected exact SHA.
+- Read complete logs for every failure and fix/re-run. Verify the dispatch validator rejects all unconnected operations, and the signed Application Password HTTP path now exercises retail insights rather than the WordPress-only inventory endpoint.
+- Keep the Worker source-only; no D1/Workflow resource, secret, service user, Application Password or deployment is provisioned. No production data, PII, private HR data or synthetic live transaction is used.
+- InfinityFree's free-hosting provider notice continues to prohibit automated inbound REST/API clients; do not bypass its security layer. A supported authenticated server-to-server hosting path remains Owner input before provisioning.
+- No protected installer bytes/digest change, no new product version line, no merge, no formal release, no production install/deployment. Keep PR #164 Draft.
+
+### Durable execution record
+The Notion workspace's free block limit rejected the attempted insertion into the existing Cloudflare/16.2.18 page. No Notion content changed and no retry was made. This repository execution plan and PR #164 are the durable records for the corrective target.
