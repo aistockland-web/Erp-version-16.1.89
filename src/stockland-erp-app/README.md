@@ -94,3 +94,8 @@ Executed on real WordPress 6.8 + MariaDB 10.11 + PHP 8.3: single-activation fres
 Not yet exercised by this build: two full payroll periods with approved statutory rules, role-by-role denial matrix, browser/device/PWA/print acceptance, load/concurrency, and host-specific MariaDB 11.4 behaviour. Run the runbook on your host and keep the backup until satisfied.
 
 See `ARCHITECTURE_AND_FILE_MAP.md`, `MIGRATION_GUIDE.md` and `GO_LIVE_RUNBOOK.md`.
+
+
+## Private HR document vault configuration
+
+The HR resource library, Owner-approved SOP editor and all private HR document downloads use the existing AES-256-GCM vault. Before enabling those workflows on a production host, configure `STOCKLAND_PRIVATE_VAULT_DIR`, `STOCKLAND_PRIVATE_VAULT_KEYRING` and `STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID` in `wp-config.php`. Use an absolute directory outside the public document root with owner-only permissions (0700), a cryptographically random 32-byte key per key ID, and an approved off-server key backup/rotation process. Do not store key material in Git, ERP settings, database rows or installer artifacts. The disposable CI test creates a random key and private directory only for its test site and deletes that directory after the job; it is not a production key or key-management substitute. The vault fails closed when its configuration is missing or invalid.
