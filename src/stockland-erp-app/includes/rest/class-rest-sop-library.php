@@ -296,12 +296,12 @@ final class Stockland_REST_SOP_Library extends Stockland_REST_Base {
 			return $this->error( 'stockland_sop_temp_failed', 'A protected document-read temporary file could not be created.', 503 );
 		}
 		if ( ! @chmod( $temp, 0600 ) || false === file_put_contents( $temp, $file['contents'], LOCK_EX ) ) {
-			@unlink( $temp );
+			wp_delete_file( $temp );
 			return $this->error( 'stockland_sop_temp_failed', 'The document text could not be prepared safely.', 500 );
 		}
 		$ext = strtolower( pathinfo( $file['filename'], PATHINFO_EXTENSION ) );
 		$document = Stockland_HR_Document_Text::extract( $temp, $ext );
-		@unlink( $temp );
+		wp_delete_file( $temp );
 		if ( ! Stockland_Audit::log( get_current_user_id(), null, 'ERP_SOP_CONTENT_OPENED', $code, 1, null, $file['sha256'], 'Owner-approved SOP opened in the ERP document editor.', $code, null ) ) {
 			return $this->error( 'stockland_sop_audit_failed', 'The SOP was not opened because its access audit could not be recorded.', 503 );
 		}
@@ -374,12 +374,12 @@ final class Stockland_REST_SOP_Library extends Stockland_REST_Base {
 		$temp = tempnam( sys_get_temp_dir(), 'stockland-sop-compare-' );
 		if ( false === $temp || ! @chmod( $temp, 0600 ) || false === file_put_contents( $temp, $previous['contents'], LOCK_EX ) ) {
 			if ( is_string( $temp ) && is_file( $temp ) ) {
-				@unlink( $temp );
+				wp_delete_file( $temp );
 			}
 			return $this->error( 'stockland_sop_temp_failed', 'The current version could not be compared safely.', 503 );
 		}
 		$old_text = Stockland_HR_Document_Text::extract( $temp, strtolower( pathinfo( $previous['filename'], PATHINFO_EXTENSION ) ) );
-		@unlink( $temp );
+		wp_delete_file( $temp );
 		if ( ! empty( $old_text['editable'] ) && Stockland_HR_Document_Text::normalise( $old_text['text'] ) === $content && $title === (string) $parent['title'] ) {
 			return $this->error( 'stockland_sop_no_changes', 'No changes were detected. Edit the document before publishing a new version.', 409 );
 		}
