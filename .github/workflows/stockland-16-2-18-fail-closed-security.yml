@@ -20,6 +20,7 @@ on:
     paths:
       - "src/stockland-erp-app/**"
       - "scripts/release/security/**"
+      - "ci/qa/agent_bridge_integration.php"
       - ".github/workflows/stockland-16-2-18-fail-closed-security.yml"
   workflow_dispatch:
 

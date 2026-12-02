@@ -24,6 +24,7 @@ on:
       - 'scripts/release/security/**'
       - 'scripts/release/e2e/**'
       - 'scripts/release/tests/**'
+      - 'ci/qa/agent_bridge_integration.php'
       - 'docs/engineering/**'
       - '.github/workflows/master-installer-security-gates.yml'
   workflow_dispatch:

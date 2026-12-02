@@ -203,7 +203,7 @@ function stockland_agent_bridge_qa_status( $response ) {
 }
 
 function stockland_agent_bridge_qa_assert_no_private_keys( $value, $path = '' ) {
-	$forbidden = '/(^|_)(recent_sales|sale_id|customer|employee|staff|email|phone|payroll|supplier|personal|user_id|variant_id|product|transfer)(_|$)|^sku$/i';
+	$forbidden = '/(^|_)(recent_sales|sale_id|customer|employee|staff|email|phone|mobile|payroll|supplier|personal|user_id|wp_user_id|username|user_name|first_name|last_name|full_name|display_name|contact|contact_name|person|person_id|created_by|approver|actor|personal_address|home_address|billing_address|shipping_address|variant_id|product|transfer)(_|$)|^(sku|name|address)$/i';
 	if ( ! is_array( $value ) ) {
 		return;
 	}
@@ -215,6 +215,35 @@ function stockland_agent_bridge_qa_assert_no_private_keys( $value, $path = '' ) 
 		);
 		stockland_agent_bridge_qa_assert_no_private_keys( $child, $path . $key_string . '.' );
 	}
+}
+
+$privacy_probe_keys = array(
+	'first_name',
+	'last_name',
+	'full_name',
+	'display_name',
+	'username',
+	'user_name',
+	'wp_user_id',
+	'contact_name',
+	'person_id',
+	'created_by',
+	'approver_id',
+	'actor_id',
+	'email_address',
+	'phone_number',
+	'mobile_number',
+	'personal_address',
+	'name',
+	'address',
+);
+foreach ( $privacy_probe_keys as $privacy_probe_key ) {
+	try {
+		stockland_agent_bridge_qa_assert_no_private_keys( array( $privacy_probe_key => 'synthetic' ) );
+	} catch ( RuntimeException $expected ) {
+		continue;
+	}
+	throw new RuntimeException( 'The aggregate privacy deny-list did not reject synthetic field: ' . $privacy_probe_key );
 }
 
 $qa_user_ids = array();

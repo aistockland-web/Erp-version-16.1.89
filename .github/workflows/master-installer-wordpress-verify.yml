@@ -2,7 +2,7 @@ name: Stockland 16.2.18 master installer WordPress verification
 
 on:
   push:
-    branches: ['delivery/stockland-full-erp-completion-2026-11-11']
+    branches: ['delivery/stockland-full-erp-completion-2026-11-11', 'infra/stockland-intelligent-technology-layer-2026-11-29']
     paths:
       - 'src/stockland-erp-app/**'
       - 'scripts/release/**'
@@ -12,6 +12,7 @@ on:
       - 'infra/stockland-intelligent-layer/**'
       - 'ci/qa/test_document_intake_contract.py'
       - 'ci/qa/test_agent_platform_room_contract.py'
+      - 'ci/qa/agent_bridge_integration.php'
       - '.github/workflows/stockland-intelligent-layer.yml'
       - '.github/workflows/stockland-agent-bridge-disposable-e2e.yml'
       - '.github/workflows/master-installer-security-gates.yml'
@@ -27,6 +28,7 @@ on:
       - 'infra/stockland-intelligent-layer/**'
       - 'ci/qa/test_document_intake_contract.py'
       - 'ci/qa/test_agent_platform_room_contract.py'
+      - 'ci/qa/agent_bridge_integration.php'
       - '.github/workflows/stockland-intelligent-layer.yml'
       - '.github/workflows/stockland-agent-bridge-disposable-e2e.yml'
       - '.github/workflows/master-installer-security-gates.yml'
