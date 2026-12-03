@@ -122,17 +122,30 @@ class Stockland_Brand {
 		if ( ! is_array( $file ) || empty( $file['tmp_name'] ) || ! empty( $file['error'] ) ) {
 			return new WP_Error( 'logo_missing', 'Choose a logo image to upload.', array( 'status' => 400 ) );
 		}
-		if ( (int) ( $file['size'] ?? 0 ) > self::MAX_LOGO_BYTES ) {
+		$path = (string) $file['tmp_name'];
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return new WP_Error( 'logo_missing', 'The uploaded logo file is not readable.', array( 'status' => 400 ) );
+		}
+		clearstatcache( true, $path );
+		$actual_size = filesize( $path );
+		if ( false === $actual_size || 0 >= $actual_size ) {
+			return new WP_Error( 'logo_missing', 'The uploaded logo file is empty or unreadable.', array( 'status' => 400 ) );
+		}
+		if ( $actual_size > self::MAX_LOGO_BYTES ) {
 			return new WP_Error( 'logo_too_large', 'Logo must be 2 MB or smaller.', array( 'status' => 400 ) );
 		}
-		$allowed = array(
+		// Never trust the client-supplied size; pass the measured size to WordPress as well.
+		$file['size'] = (int) $actual_size;
+		$allowed      = array(
 			'jpg|jpeg|jpe' => 'image/jpeg',
 			'png'          => 'image/png',
 			'webp'         => 'image/webp',
 		);
-		$check   = wp_check_filetype_and_ext( (string) $file['tmp_name'], (string) $file['name'], $allowed );
-		if ( empty( $check['type'] ) || ! in_array( $check['type'], $allowed, true ) || ! @getimagesize( $file['tmp_name'] ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			return new WP_Error( 'logo_type', 'Logo must be a PNG, JPG or WebP image.', array( 'status' => 400 ) );
+		$filename = sanitize_file_name( (string) ( $file['name'] ?? '' ) );
+		$check    = wp_check_filetype_and_ext( $path, $filename, $allowed );
+		$image    = @getimagesize( $path );
+		if ( empty( $check['type'] ) || ! in_array( $check['type'], $allowed, true ) || ! is_array( $image ) || empty( $image['mime'] ) || $check['type'] !== $image['mime'] ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			return new WP_Error( 'logo_type', 'Logo must be a valid PNG, JPG or WebP image.', array( 'status' => 400 ) );
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -155,6 +168,9 @@ class Stockland_Brand {
 			$moved['file']
 		);
 		if ( is_wp_error( $att ) || ! $att ) {
+			if ( ! empty( $moved['file'] ) && is_file( $moved['file'] ) ) {
+				wp_delete_file( $moved['file'] );
+			}
 			return new WP_Error( 'logo_attach_failed', 'Logo could not be saved to the media library.', array( 'status' => 500 ) );
 		}
 		wp_update_attachment_metadata( $att, wp_generate_attachment_metadata( $att, $moved['file'] ) );

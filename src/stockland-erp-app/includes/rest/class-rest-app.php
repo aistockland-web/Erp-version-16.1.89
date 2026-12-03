@@ -2806,12 +2806,30 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		if ( is_wp_error( $att ) ) {
 			return $att;
 		}
-		$old = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
-		if ( ! Stockland_Brand::save_setting( 'brand_logo_id', (string) $att ) ) {
-			return new WP_Error( 'logo_save_failed', 'Logo setting could not be saved.', array( 'status' => 500 ) );
-		}
-		if ( ! Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, (string) $att, 'Company logo replaced', 'brand_logo_id' ) ) {
-			return new WP_Error( 'audit_failed', 'Audit event could not be recorded.', array( 'status' => 500 ) );
+		$old     = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
+		$started = false;
+		try {
+			if ( false === Stockland_DB::execute_query( 'START TRANSACTION' ) ) {
+				throw new RuntimeException( 'Could not start the company logo transaction.' );
+			}
+			$started = true;
+			if ( ! Stockland_Brand::save_setting( 'brand_logo_id', (string) $att ) ) {
+				throw new RuntimeException( 'Could not save the company logo setting.' );
+			}
+			if ( ! Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, (string) $att, 'Company logo replaced', 'brand_logo_id' ) ) {
+				throw new RuntimeException( 'Could not audit the company logo update.' );
+			}
+			if ( false === Stockland_DB::execute_query( 'COMMIT' ) ) {
+				throw new RuntimeException( 'Could not commit the company logo update.' );
+			}
+			$started = false;
+		} catch ( Throwable $e ) {
+			if ( $started ) {
+				Stockland_DB::execute_query( 'ROLLBACK' );
+			}
+			// Do not leave an orphaned upload or change the active logo without its audit record.
+			wp_delete_attachment( (int) $att, true );
+			return new WP_Error( 'logo_update_failed', 'The logo could not be saved and audited. The previous logo remains active.', array( 'status' => 500 ) );
 		}
 		return $this->settings_payload();
 	}
@@ -2822,11 +2840,29 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	 * @return mixed The refreshed settings or a REST error.
 	 */
 	public function brand_logo_reset() {
-		$old = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
-		if ( ! Stockland_Brand::save_setting( 'brand_logo_id', '0' ) ) {
-			return new WP_Error( 'logo_save_failed', 'Logo setting could not be saved.', array( 'status' => 500 ) );
+		$old     = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
+		$started = false;
+		try {
+			if ( false === Stockland_DB::execute_query( 'START TRANSACTION' ) ) {
+				throw new RuntimeException( 'Could not start the company logo reset transaction.' );
+			}
+			$started = true;
+			if ( ! Stockland_Brand::save_setting( 'brand_logo_id', '0' ) ) {
+				throw new RuntimeException( 'Could not save the default company logo setting.' );
+			}
+			if ( ! Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, '0', 'Company logo reset to default', 'brand_logo_id' ) ) {
+				throw new RuntimeException( 'Could not audit the company logo reset.' );
+			}
+			if ( false === Stockland_DB::execute_query( 'COMMIT' ) ) {
+				throw new RuntimeException( 'Could not commit the company logo reset.' );
+			}
+			$started = false;
+		} catch ( Throwable $e ) {
+			if ( $started ) {
+				Stockland_DB::execute_query( 'ROLLBACK' );
+			}
+			return new WP_Error( 'logo_reset_failed', 'The default logo could not be saved and audited. The existing logo remains active.', array( 'status' => 500 ) );
 		}
-		Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, '0', 'Company logo reset to default', 'brand_logo_id' );
 		return $this->settings_payload();
 	}
 

@@ -39,6 +39,21 @@ $req = new WP_REST_Request( 'POST', '/stockland/v16/app/brand/logo' );
 $req->set_file_params( array( 'logo' => array( 'name' => 'fake.png', 'type' => 'image/png', 'tmp_name' => $bad, 'error' => 0, 'size' => 12 ) ) );
 $res = rest_do_request( $req );
 $check( 'B8 a non-image renamed to .png is refused', 400 === $res->get_status(), 'HTTP ' . $res->get_status() );
+
+ // The server must measure the temporary file rather than trusting multipart metadata.
+$oversized       = wp_tempnam( 'oversized.png' );
+$oversized_bytes = Stockland_Brand::MAX_LOGO_BYTES + 1;
+$written         = is_string( $oversized ) ? file_put_contents( $oversized, str_repeat( 'x', $oversized_bytes ) ) : false;
+$check( 'B8a oversized-logo test fixture is prepared', $oversized_bytes === $written );
+if ( $oversized_bytes === $written ) {
+	$req = new WP_REST_Request( 'POST', '/stockland/v16/app/brand/logo' );
+	$req->set_file_params( array( 'logo' => array( 'name' => 'oversized.png', 'type' => 'image/png', 'tmp_name' => $oversized, 'error' => 0, 'size' => 12 ) ) );
+	$res = rest_do_request( $req );
+	$check( 'B8b oversized logo is refused using measured bytes despite a forged small size', 400 === $res->get_status(), 'HTTP ' . $res->get_status() );
+}
+if ( is_string( $oversized ) && is_file( $oversized ) ) {
+	wp_delete_file( $oversized );
+}
 $svg = wp_tempnam( 'x.svg' );
 file_put_contents( $svg, '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>' );
 $req = new WP_REST_Request( 'POST', '/stockland/v16/app/brand/logo' );
