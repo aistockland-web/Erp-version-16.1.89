@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Bounded XLSX reader for constrained WordPress/shared hosting.
+ * Bounded XLSX reader.
  *
  * Workbook metadata remains small SimpleXML reads. Operational import sheets are
  * streamed row-by-row through ZipArchive::getStream() + XMLReader so a full
@@ -113,7 +113,7 @@ class Stockland_XLSX {
 				$csize         = (int) ( $st['comp_size'] ?? 0 );
 				$uncompressed += $usize;
 				if ( $uncompressed > max( self::MAX_ZIP_UNCOMPRESSED_BYTES, 12 * self::max_file_bytes() ) ) {
-					throw new Exception( 'XLSX expands beyond the shared-host safety limit.' );
+					throw new Exception( 'XLSX expands beyond the ERP safety limit.' );
 				}
 				if ( $csize > 1024 && $usize > ( $csize * self::MAX_ZIP_RATIO ) ) {
 					throw new Exception( 'XLSX contains an unsafe ZIP decompression ratio.' );
@@ -405,7 +405,7 @@ class Stockland_XLSX {
 		$temp_xml = '';
 		try {
 			// XMLReader::fromStream() is not available on every supported runtime;
-			// retain the disk-backed fallback for shared hosts with an older PHP build.
+			// retain the disk-backed fallback for hosts with an older PHP build.
 			// XMLReader build. The fallback remains streaming and does not materialize
 			// the worksheet XML in PHP memory.
 			if ( method_exists( 'XMLReader', 'fromStream' ) ) {

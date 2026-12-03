@@ -133,10 +133,10 @@ class Stockland_REST_Inventory_Report_V16 {
 		$res  = Stockland_DB::table( 'reservations' );
 		$prod = Stockland_DB::table( 'products' );
 
-		// IMPORTANT shared-host correction: never rebuild the warehouse balance by
+		// IMPORTANT correction: never rebuild the warehouse balance by
 		// aggregating the entire immutable ledger inside a daily report request.
 		// The balances table is the authoritative derived read model and exists
-		// specifically to keep operational reads bounded on InfinityFree/MariaDB.
+		// specifically to keep operational reads bounded on MariaDB.
 		$rows = Stockland_DB::read_results(
 			$wpdb->prepare(
 				"SELECT b.variant_id,b.sku,
@@ -239,7 +239,7 @@ class Stockland_REST_Inventory_Report_V16 {
 		$detail_limit    = $requested_limit > 0 ? min( 1000, max( 100, $requested_limit ) ) : 500;
 
 		/*
-		 * InfinityFree/MariaDB safety gate.
+		 * MariaDB safety gate.
 		 * Daily Inventory is a read-only report, so a schema mismatch must
 		 * become a controlled REST error instead of a PHP/SQL fatal-looking
 		 * response.  The ledger/balance model is intentionally checked here

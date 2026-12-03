@@ -59,7 +59,7 @@ class Stockland_Activator {
 		);
 	}
 
-	/** Return actually missing core tables using one SHOW TABLES query for shared-host efficiency. */
+	/** Return actually missing core tables using one SHOW TABLES query for efficiency. */
 	public static function missing_core_tables() {
 		global $wpdb;
 		$prefix     = $wpdb->prefix . 'stock_';
@@ -79,7 +79,7 @@ class Stockland_Activator {
 	 *
 	 * $batch_size=0 completes the full schema/release finalization. A positive
 	 * value installs only that many currently-missing Core tables, then returns
-	 * progress. This keeps first-run requests short on constrained shared hosting.
+	 * progress. This keeps first-run requests short under bounded request budgets.
 
 	 * @param int $batch_size Maximum number of schema objects to process in this activation batch.
 	 * @throws RuntimeException When a required schema object cannot be created or verified.
@@ -137,7 +137,7 @@ class Stockland_Activator {
 		};
 
 		// Detect a genuinely fresh ERP namespace once. Fresh installs use the
-		// final CREATE TABLE statements directly so a shared host does not pay
+		// final CREATE TABLE statements directly so the installer does not pay
 		// dbDelta's comparison/parsing cost for tables that cannot exist yet.
 		// Existing/partial installs continue through dbDelta so upgrades remain
 		// non-destructive and schema-diff aware.
@@ -991,7 +991,7 @@ class Stockland_Activator {
 				}
 
 				// Direct fallback for a truly missing table. This specifically protects
-				// fresh installations from a dbDelta edge case on shared hosting; it does
+				// fresh installations from a dbDelta edge case on any host; it does
 				// not replace dbDelta for upgrades.
 				$fallback_sql     = preg_replace( '/^\s*CREATE TABLE\s+/i', 'CREATE TABLE IF NOT EXISTS ', $sql, 1 );
 				$wpdb->last_error = '';
@@ -1214,7 +1214,7 @@ class Stockland_Activator {
 		// Accounting/procurement (16 more tables + seed rows) is deliberately NOT
 		// installed inside this activation request. The Stockland PWA setup controller
 		// continues it automatically in short browser requests, which avoids long
-		// activation-time execution on constrained shared hosting. The legacy admin
+		// activation-time execution under bounded request budgets. The legacy admin
 		// repair method remains available only as an explicit fallback.
 		update_option( 'stockland_accounting_pending', 1, false );
 
@@ -1458,7 +1458,7 @@ class Stockland_Activator {
 	 * re-run safely at any time from Stockland ERP -> System Control ->
 	 * "Install / retry accounting module". Existing table creation is bounded;
 	 * compatibility upgrades use explicit idempotent ALTER operations and physical
-	 * verification so the shared-host dbDelta parser is not used for that migration.
+	 * verification so the dbDelta parser is not used for that migration.
 	 *
 	 * If this still fails on a given host (e.g. it also times out), the core
 	 * inventory/POS/ledger/workflow system installed by activate() above is
@@ -1469,7 +1469,7 @@ class Stockland_Activator {
 	 */
 	public static function maybe_install_accounting( $force = false ) {
 		// Schema installation is never a public-request operation. Keep it behind
-		// an authenticated management/admin context on shared hosting.
+		// an authenticated management/admin context on any host.
 		if ( ! is_user_logged_in() || ! is_admin() || wp_doing_ajax() ) {
 			return;
 		}

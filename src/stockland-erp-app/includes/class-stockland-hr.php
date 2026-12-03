@@ -264,7 +264,7 @@ class Stockland_HR {
 			$missing = array_diff_key( $columns, array_flip( $known ) );
 			if ( ! $missing ) {
 				continue; }
-			// One ALTER TABLE per HR table minimizes shared-host request time and
+			// One ALTER TABLE per HR table minimizes request time and
 			// avoids repeatedly rebuilding the same table for each new component.
 			// All column names/definitions originate from this class's fixed allowlist.
 			$alter_parts = array();
@@ -319,7 +319,7 @@ class Stockland_HR {
 	 */
 	public static function maybe_install() {
 		// Schema installation is never a public/front-end operation. It is an
-		// Owner/Administrator setup/repair action, matching the shared-hosting model.
+		// Owner/Administrator setup/repair action, matching the bounded-request model.
 		if ( ! is_user_logged_in() || ! is_admin() || wp_doing_ajax() || ! current_user_can( 'stockland_install_schema' ) || ! self::schema_migration_approved() ) {
 			return;
 		}

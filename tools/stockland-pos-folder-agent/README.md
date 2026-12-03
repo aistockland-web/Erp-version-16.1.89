@@ -47,5 +47,5 @@ Do not rename or edit the source report to force acceptance. Preserve the POS ex
 - HTTPS is mandatory.
 - Optional `PosDeviceId` is a non-secret device reference only. It does not authenticate a terminal or activate a vendor API. The existing Sales Employee account remains the authenticated uploader; the agent still stages only and the Branch Manager still releases sales.
 - Maximum file size enforced by this agent is 15 MB. The ERP remains the final upload validator.
-- This agent requires an interactive Windows session and is not an InfinityFree-hosted background service.
+- This agent requires an interactive Windows session and is not a server-side background service.
 - The future supplier API option remains unconnected until the POS supplier provides official API documentation, authentication details, test credentials and owner approval.

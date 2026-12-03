@@ -281,6 +281,26 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		);
 		register_rest_route(
 			self::NAMESPACE_V1,
+			'/app/brand/logo',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'brand_logo_upload' ),
+					'permission_callback' => function () {
+						return current_user_can( 'stockland_manage_settings' );
+					},
+				),
+				array(
+					'methods'             => 'DELETE',
+					'callback'            => array( $this, 'brand_logo_reset' ),
+					'permission_callback' => function () {
+						return current_user_can( 'stockland_manage_settings' );
+					},
+				),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_V1,
 			'/app/reports/summary',
 			array(
 				'methods'             => 'GET',
@@ -735,22 +755,23 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				'settings'           => array(
 					'vat_rate'                    => Stockland_DB::get_vat_rate(),
 					'vat_basis'                   => Stockland_DB::get_vat_basis(),
-					'business_name'               => Stockland_DB::get_setting( 'business_name', 'Stockland Ethiopia' ),
-					'tagline'                     => Stockland_DB::get_setting( 'tagline', 'Brand Apparel — Central Warehouse & Branch Retail' ),
+					'business_name'               => Stockland_Brand::name(),
+					'brand_short_name'            => Stockland_Brand::short_name(),
+					'tagline'                     => Stockland_Brand::tagline(),
 					'company_legal_name'          => (string) Stockland_DB::get_setting( 'company_legal_name', '' ),
 					'company_address'             => (string) Stockland_DB::get_setting( 'company_address', '' ),
 					'company_phone'               => (string) Stockland_DB::get_setting( 'company_phone', '' ),
 					'company_email'               => (string) Stockland_DB::get_setting( 'company_email', '' ),
 					'company_website'             => (string) Stockland_DB::get_setting( 'company_website', '' ),
 					'careers_url'                 => (string) Stockland_DB::get_setting( 'careers_url', '' ),
-					'brand_logo'                  => STOCKLAND_PLUGIN_URL . 'assets/stockland-logo.jpg',
-					'brand_logo_source'           => 'WordPress Media Library asset supplied by Stockland',
+					'brand_logo'                  => Stockland_Brand::logo_url(),
+					'brand_logo_custom'           => Stockland_Brand::has_custom_logo(),
 					'branch_reorder_alert_level'  => (int) Stockland_DB::get_setting( 'branch_reorder_alert_level', '2' ),
 					'central_reorder_alert_level' => (int) Stockland_DB::get_setting( 'central_reorder_alert_level', '200' ),
 				),
 				'brand'              => array(
-					'name'        => 'Stockland Ethiopia',
-					'tagline'     => 'Global Brands. Local Access.',
+					'name'        => Stockland_Brand::name(),
+					'tagline'     => Stockland_Brand::tagline(),
 					'description' => 'Addis Ababa retailer and distributor of export-quality American and European brand-name apparel sourced through Ethiopia’s apparel and industrial-park supply chain, serving retail customers, wholesale buyers and online resellers.',
 					'categories'  => array( 'Women', 'Men', 'Kids', 'Newborn & Baby', 'Sports & Outdoor', 'Swimwear', 'Intimate & Basics', 'Jackets', 'Nightwear', 'Jeans', 'T-Shirts', 'Polo & Dress Shirts', 'Hoodies & Fleece', 'Underwear & Socks' ),
 					'locations'   => array_values(
@@ -1351,7 +1372,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	}
 
 	/**
-	 * Default health requests are deliberately lightweight on constrained shared hosting.
+	 * Default health requests are deliberately lightweight under bounded request budgets.
 	 * The previous default performed full-table ledger/GL reconciliation and loaded every
 	 * audit-log row into one PHP request, which could exhaust CPU/memory and return HTTP 502.
 	 * A deep scan is opt-in only (?mode=deep); it is never triggered by the normal UI button.
@@ -1367,7 +1388,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		$diagnostics  = array();
 		$checks['db'] = ( 1 === (int) Stockland_DB::read_var( 'SELECT 1' ) );
 		// Environment diagnostics are read-only and contain no credentials. They make
-		// the live acceptance evidence self-contained on constrained shared hosting.
+		// the live acceptance evidence self-contained under bounded request budgets.
 		$diagnostics['php_runtime']         = PHP_VERSION;
 		$diagnostics['wordpress_runtime']   = get_bloginfo( 'version' );
 		$diagnostics['database_server']     = ( $checks['db'] ? (string) Stockland_DB::read_var( 'SELECT VERSION()' ) : 'unavailable' );
@@ -1821,7 +1842,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 				$diagnostics['payroll_compensation_classification']['safe_management_prepared_employees'] = $safe_prepared;
 				$diagnostics['payroll_compensation_classification']['scan_truncated']                     = $scan_truncated;
 				if ( $scan_truncated ) {
-					// Do not publish a fabricated exact count beyond the explicit shared-hosting limit.
+					// Do not publish a fabricated exact count beyond the explicit configured limit.
 					$diagnostics['payroll_compensation_classification']['unresolved_active_employees'] = null;
 					$diagnostics['payroll_compensation_classification']['unresolved_reasons']          = array();
 					$diagnostics['payroll_compensation_classification']['scan_query_failed']           = false;
@@ -2774,6 +2795,50 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		global $wpdb;
 		return rest_ensure_response( Stockland_DB::read_results( 'SELECT setting_key,setting_value,updated_at FROM ' . Stockland_DB::table( 'settings' ) . " WHERE setting_key NOT LIKE '__stockland_sequence__%' ORDER BY setting_key", ARRAY_A ) );}
 	/**
+	 * Uploads and activates a company logo (PNG, JPG or WebP, up to 2 MB).
+	 *
+	 * @param WP_REST_Request $r REST request carrying the multipart `logo` file.
+	 * @return mixed The refreshed settings or a REST error.
+	 */
+	public function brand_logo_upload( WP_REST_Request $r ) {
+		$files = $r->get_file_params();
+		$att   = Stockland_Brand::store_logo( $files['logo'] ?? null );
+		if ( is_wp_error( $att ) ) {
+			return $att;
+		}
+		$old = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
+		if ( ! Stockland_Brand::save_setting( 'brand_logo_id', (string) $att ) ) {
+			return new WP_Error( 'logo_save_failed', 'Logo setting could not be saved.', array( 'status' => 500 ) );
+		}
+		if ( ! Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, (string) $att, 'Company logo replaced', 'brand_logo_id' ) ) {
+			return new WP_Error( 'audit_failed', 'Audit event could not be recorded.', array( 'status' => 500 ) );
+		}
+		return $this->settings_payload();
+	}
+
+	/**
+	 * Returns to the bundled default logo.
+	 *
+	 * @return mixed The refreshed settings or a REST error.
+	 */
+	public function brand_logo_reset() {
+		$old = (string) Stockland_DB::get_setting( 'brand_logo_id', '0' );
+		if ( ! Stockland_Brand::save_setting( 'brand_logo_id', '0' ) ) {
+			return new WP_Error( 'logo_save_failed', 'Logo setting could not be saved.', array( 'status' => 500 ) );
+		}
+		Stockland_Audit::log( get_current_user_id(), null, 'SETTING_UPDATE', null, null, $old, '0', 'Company logo reset to default', 'brand_logo_id' );
+		return $this->settings_payload();
+	}
+
+	/**
+	 * Brand fields the Settings screen refreshes after a logo change.
+	 *
+	 * @return mixed REST response.
+	 */
+	private function settings_payload() {
+		return rest_ensure_response( array( 'brand' => Stockland_Brand::payload() ) );
+	}
+	/**
 	 * Validates and saves permitted ERP settings with audit logging.
 	 *
 	 * @param WP_REST_Request $r REST request that supplies the operation parameters.
@@ -2782,7 +2847,7 @@ class Stockland_REST_App extends Stockland_REST_Base {
 	 */
 	public function save_settings( WP_REST_Request $r ) {
 		$p       = $r->get_json_params();
-		$allowed = array( 'vat_rate', 'vat_basis', 'business_name', 'tagline', 'branch_reorder_alert_level', 'central_reorder_alert_level', 'company_legal_name', 'company_address', 'company_phone', 'company_email', 'company_website', 'careers_url' );
+		$allowed = array( 'vat_rate', 'vat_basis', 'business_name', 'brand_short_name', 'tagline', 'branch_reorder_alert_level', 'central_reorder_alert_level', 'company_legal_name', 'company_address', 'company_phone', 'company_email', 'company_website', 'careers_url' );
 		global $wpdb;
 		foreach ( array_keys( (array) $p ) as $submitted_key ) {
 			if ( 0 === strpos( (string) $submitted_key, Stockland_Sequence::KEY_PREFIX ) ) {

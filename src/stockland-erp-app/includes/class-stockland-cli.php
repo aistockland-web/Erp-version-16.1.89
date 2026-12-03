@@ -4,7 +4,7 @@
  *
  * Nothing here posts on its own: every command runs as an explicit ERP user (--user=ID) so Branch Manager
  * release authority, branch scope, locks and the audit chain apply exactly as they do through the web UI.
- * On shared hosting without WP-CLI these commands are simply not registered and the browser path is unchanged.
+ * On any host without WP-CLI these commands are simply not registered and the browser path is unchanged.
  *
  * @package Stockland_ERP
  */
