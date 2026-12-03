@@ -186,7 +186,7 @@ jobs:
           VAULT_DIR="/tmp/stockland-private-vault-${GITHUB_RUN_ID}-${GITHUB_JOB}"
           VAULT_KEY="$(openssl rand -hex 32)"
           install -d -m 0700 "$VAULT_DIR"
-          VAULT_DIR="$VAULT_DIR" VAULT_KEY="$VAULT_KEY" php - <<'PHP'
+          VAULT_DIR="$VAULT_DIR" VAULT_KEY="$VAULT_KEY" php <<'PHP'
           <?php
           $path = '/tmp/wp/wp-config.php';
           $config = file_get_contents( $path );
