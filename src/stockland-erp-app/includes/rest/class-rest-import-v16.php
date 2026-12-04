@@ -30,7 +30,7 @@ class Stockland_REST_Import_V16 {
 	const NS            = 'stockland/v16';
 	const DAILY_CHUNK   = 50;
 	const PRODUCT_CHUNK = 100;
-	// Shared-host safety: keep the validated/staged row materialization bounded.
+	// Safety: keep the validated/staged row materialization bounded.
 	// A 5,000-row cap leaves headroom for WordPress, XML/shared-string buffers and DB payloads.
 	const MAX_IMPORT_ROWS = 5000;
 
@@ -883,7 +883,7 @@ class Stockland_REST_Import_V16 {
 	private $api_upload = null;
 
 	/**
-	 * Product Master commit chunk size; filterable for servers without shared-host limits.
+	 * Product Master commit chunk size; filterable for servers sized to the Capacity profile.
 	 *
 	 * @return int
 	 */
@@ -1660,7 +1660,7 @@ class Stockland_REST_Import_V16 {
 		if ( ! $lock['ok'] ) {
 			return $this->deny( 'busy', 'Another operation is already processing this branch/date.', 409 );
 		}
-		// Shared hosting keeps the small default; a server with real limits may raise it (10..2000) via this filter.
+		// The default is conservative; the Capacity profile may raise it (10..2000) via this filter.
 		$chunk  = max( 10, min( 2000, (int) apply_filters( 'stockland_import_daily_chunk', self::DAILY_CHUNK ) ) );
 		$offset = (int) $job['processed_rows'];
 		$rows   = Stockland_DB::read_results( $wpdb->prepare( "SELECT *,source_row_number AS `row_number` FROM %i WHERE job_id=%d AND status='VALID' ORDER BY source_row_number LIMIT %d", $rows_table, $id, $chunk ), ARRAY_A );

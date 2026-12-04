@@ -195,7 +195,7 @@ class Stockland_Frontend {
 		// generate a unique slug if the alternate name is already occupied.
 		$id = wp_insert_post(
 			array(
-				'post_title'     => 'Stockland Ethiopia ERP',
+				'post_title'     => Stockland_Brand::product_name(),
 				'post_name'      => self::ERP_PATH . '-app',
 				'post_status'    => 'publish',
 				'post_type'      => 'page',
@@ -325,7 +325,8 @@ class Stockland_Frontend {
 			'build'          => STOCKLAND_VERSION,
 			'frontend_route' => self::ROUTE_VERSION,
 			'count_template' => esc_url_raw( STOCKLAND_PLUGIN_URL . 'templates/Stockland_Physical_Count_Template.xlsx' ),
-			'logo'           => esc_url_raw( STOCKLAND_PLUGIN_URL . 'assets/stockland-logo.jpg' ),
+			'logo'           => Stockland_Brand::logo_url(),
+			'brand'          => Stockland_Brand::payload(),
 			'user'           => array(
 				'id'        => get_current_user_id(),
 				'name'      => wp_get_current_user()->display_name,
@@ -488,9 +489,9 @@ class Stockland_Frontend {
 		$page     = self::page_url();
 		$manifest = array(
 			'id'                          => untrailingslashit( $page ),
-			'name'                        => 'Stockland Ethiopia ERP',
-			'short_name'                  => 'Stockland ERP',
-			'description'                 => 'Stockland Ethiopia operational ERP for sales, inventory, warehouse, finance and reporting.',
+			'name'                        => Stockland_Brand::product_name(),
+			'short_name'                  => Stockland_Brand::short_name(),
+			'description'                 => Stockland_Brand::name() . ' operational ERP for sales, inventory, warehouse, finance and reporting.',
 			'start_url'                   => './',
 			'scope'                       => './',
 			'display'                     => 'standalone',
@@ -573,7 +574,7 @@ class Stockland_Frontend {
 	 * @return string ERP title or the existing title.
 	 */
 	public function document_title( $title ) {
-		return $this->is_shortcode_page() ? 'Stockland Ethiopia ERP' : $title;
+		return $this->is_shortcode_page() ? Stockland_Brand::product_name() : $title;
 	}
 
 	/**
@@ -685,14 +686,14 @@ class Stockland_Frontend {
 			<div class="sl-login">
 				<div class="sl-login-shell">
 					<div class="sl-login-brand">
-						<div class="sl-login-logo-wrap"><img src="<?php echo esc_url( STOCKLAND_PLUGIN_URL . 'assets/stockland-logo.jpg' ); ?>" class="sl-login-logo" alt="Stockland Ethiopia"></div>
-						<div class="sl-login-kicker">STOCKLAND ETHIOPIA</div>
+						<div class="sl-login-logo-wrap"><img src="<?php echo esc_url( Stockland_Brand::logo_url() ); ?>" class="sl-login-logo" alt="<?php echo esc_attr( Stockland_Brand::name() ); ?>"></div>
+						<div class="sl-login-kicker"><?php echo esc_html( strtoupper( Stockland_Brand::name() ) ); ?></div>
 						<h1>Global Brand.<br><span>Local Access.</span></h1>
 						<p>One operating space for sales, inventory, warehouse movement and business control.</p>
 						<div class="sl-login-trust"><span></span> Secure business application</div>
 					</div>
 					<div class="sl-login-card">
-						<div class="sl-login-card-head"><div class="sl-eyebrow">WELCOME BACK</div><h2>Sign in to Stockland</h2><p>Use your authorized ERP username and password to continue.</p></div>
+						<div class="sl-login-card-head"><div class="sl-eyebrow">WELCOME BACK</div><h2>Sign in to <?php echo esc_html( Stockland_Brand::short_name() ); ?></h2><p>Use your authorized ERP username and password to continue.</p></div>
 						<?php
 						if ( 'locked' === $status ) :
 							?>
@@ -714,14 +715,14 @@ elseif ( 'missing' === $status ) :
 							<label class="sl-login-remember"><input type="checkbox" name="rememberme" value="1"> Remember me</label>
 							<button type="submit" name="stockland_login" value="1" class="sl-btn primary sl-login-submit">Sign in <span>→</span></button>
 						</form>
-						<small>Stockland ERP • Authorized users only</small>
+						<small><?php echo esc_html( Stockland_Brand::product_name() ); ?> • Authorized users only</small>
 					</div>
 				</div>
 			</div>
 			<?php
 			return ob_get_clean();
 		}
-		return '<div id="stockland-app" class="sl-root" data-bs-theme="light"><div class="sl-loading"><div class="sl-spinner"></div><strong>Loading Stockland Ethiopia…</strong></div></div>';
+		return '<div id="stockland-app" class="sl-root" data-bs-theme="light"><div class="sl-loading"><div class="sl-spinner"></div><strong>Loading ' . esc_html( Stockland_Brand::name() ) . '…</strong></div></div>';
 	}
 
 	/** Render the full standalone ERP shell for both proven and direct entry paths. */
@@ -766,21 +767,21 @@ elseif ( 'missing' === $status ) :
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/bootstrap.min.css' ) ); ?>">
 <?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- This route emits a complete standalone HTML document before the WordPress theme enqueue hooks; the stylesheet links are part of the document itself. ?>
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( $css ) ); ?>">
-<title>Stockland Ethiopia ERP</title>
+<title><?php echo esc_html( Stockland_Brand::product_name() ); ?></title>
 </head>
 <body class="stockland-erp-standalone sl-modern-saas" data-sl-theme="blue">
 		<?php if ( ! is_user_logged_in() ) : ?>
 <div class="sl-login">
 	<div class="sl-login-shell">
 		<div class="sl-login-brand">
-			<div class="sl-login-logo-wrap"><img src="<?php echo esc_url( STOCKLAND_PLUGIN_URL . 'assets/stockland-logo.jpg' ); ?>" class="sl-login-logo" alt="Stockland Ethiopia"></div>
-			<div class="sl-login-kicker">STOCKLAND ETHIOPIA</div>
+			<div class="sl-login-logo-wrap"><img src="<?php echo esc_url( Stockland_Brand::logo_url() ); ?>" class="sl-login-logo" alt="<?php echo esc_attr( Stockland_Brand::name() ); ?>"></div>
+			<div class="sl-login-kicker"><?php echo esc_html( strtoupper( Stockland_Brand::name() ) ); ?></div>
 			<h1>Global Brand.<br><span>Local Access.</span></h1>
 			<p>One operating space for sales, inventory, warehouse movement and business control.</p>
 			<div class="sl-login-trust"><span></span> Secure business application</div>
 		</div>
 		<div class="sl-login-card">
-			<div class="sl-login-card-head"><div class="sl-eyebrow">WELCOME BACK</div><h2>Sign in to Stockland</h2><p>Use your authorized ERP username and password to continue.</p></div>
+			<div class="sl-login-card-head"><div class="sl-eyebrow">WELCOME BACK</div><h2>Sign in to <?php echo esc_html( Stockland_Brand::short_name() ); ?></h2><p>Use your authorized ERP username and password to continue.</p></div>
 			<?php
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The sanitized GET value only selects a login status message; authentication is performed separately by the POST handler.
 			$status = sanitize_key( wp_unslash( $_GET['sl_login'] ?? '' ) );
@@ -806,13 +807,13 @@ elseif ( 'missing' === $status ) :
 				<label class="sl-login-remember"><input type="checkbox" name="rememberme" value="1"> Remember me</label>
 				<button type="submit" name="stockland_login" value="1" class="sl-btn primary sl-login-submit">Sign in <span>→</span></button>
 			</form>
-			<small>Stockland ERP • Authorized users only</small>
+			<small><?php echo esc_html( Stockland_Brand::product_name() ); ?> • Authorized users only</small>
 		</div>
 	</div>
 </div>
 		<?php else : ?>
 <div id="stockland-app" class="sl-root" data-bs-theme="light">
-	<div class="sl-loading"><div class="sl-spinner"></div><strong>Loading Stockland Ethiopia…</strong></div>
+	<div class="sl-loading"><div class="sl-spinner"></div><strong>Loading <?php echo esc_html( Stockland_Brand::name() ); ?>…</strong></div>
 </div>
 		<?php endif; ?>
 <script nonce="<?php echo esc_attr( self::csp_nonce() ); ?>">window.StocklandApp=<?php echo wp_json_encode( $config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;</script>

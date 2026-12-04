@@ -186,7 +186,7 @@ jobs:
           VAULT_DIR="/tmp/stockland-private-vault-${GITHUB_RUN_ID}-${GITHUB_JOB}"
           VAULT_KEY="$(openssl rand -hex 32)"
           install -d -m 0700 "$VAULT_DIR"
-          VAULT_DIR="$VAULT_DIR" VAULT_KEY="$VAULT_KEY" php - <<'PHP'
+          VAULT_DIR="$VAULT_DIR" VAULT_KEY="$VAULT_KEY" php <<'PHP'
           <?php
           $path = '/tmp/wp/wp-config.php';
           $config = file_get_contents( $path );
@@ -195,7 +195,8 @@ jobs:
               exit( 1 );
           }
           foreach ( array( 'STOCKLAND_PRIVATE_VAULT_DIR', 'STOCKLAND_PRIVATE_VAULT_KEYRING', 'STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID' ) as $constant ) {
-              if ( preg_match( "/define\\s*\\(\\s*['\\"]" . preg_quote( $constant, '/' ) . "['\\"]/", $config ) ) {
+              $pattern = '/define\s*\(\s*["\x27]' . preg_quote( $constant, '/' ) . '["\x27]/';
+              if ( preg_match( $pattern, $config ) ) {
                   fwrite( STDERR, "Disposable wp-config already defines " . $constant . "\n" );
                   exit( 1 );
               }

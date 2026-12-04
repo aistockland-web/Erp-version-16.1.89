@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Exact two-decimal monetary arithmetic without requiring BCMath on shared hosting.
+ * Exact two-decimal monetary arithmetic without requiring BCMath.
  * Inputs are treated as decimal strings and converted to integer minor units/rationals.
  */
 final class Stockland_Money {

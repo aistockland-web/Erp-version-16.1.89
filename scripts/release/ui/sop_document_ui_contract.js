@@ -19,6 +19,7 @@ const items = manifest.documents.map(doc => ({
 }));
 const code = [
   'const hrlcEsc = ' + esc.toString() + ';',
+  'const esc = hrlcEsc;',
   'function hrlcSection(title,desc,body){return "<section data-sop-library><h2>"+hrlcEsc(title)+"</h2>"+body+"</section>"}',
   'window.__actions=[];window.toast=()=>{};',
   'function openStocklandSopEditor(code,title){window.__actions.push(["edit",code,title])}',

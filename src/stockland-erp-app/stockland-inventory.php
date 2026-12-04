@@ -26,6 +26,7 @@ define( 'STOCKLAND_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'STOCKLAND_DB_VERSION', '16.1.1' );
 require_once STOCKLAND_PLUGIN_DIR . 'includes/class-stockland-runtime-diagnostics.php';
 Stockland_Runtime_Diagnostics::boot();
+require_once STOCKLAND_PLUGIN_DIR . 'includes/class-stockland-brand.php';
 require_once STOCKLAND_PLUGIN_DIR . 'includes/class-stockland-cli.php';
 
 /**
@@ -102,7 +103,7 @@ require_once STOCKLAND_PLUGIN_DIR . 'includes/rest/class-rest-sop-library.php';
  * Activation only initializes a lightweight setup state. The protected administrator
  * setup path then creates/upgrades the ERP schema in bounded batches, verifies every
  * required table, and finalizes settings/roles. This avoids long activation requests
- * on constrained shared hosting.
+ * under bounded request budgets.
  */
 register_activation_hook(
 	__FILE__,
