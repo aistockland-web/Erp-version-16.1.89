@@ -195,8 +195,8 @@ jobs:
               exit( 1 );
           }
           foreach ( array( 'STOCKLAND_PRIVATE_VAULT_DIR', 'STOCKLAND_PRIVATE_VAULT_KEYRING', 'STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID' ) as $constant ) {
-              $pattern = '/define\\s*\\(\\s*["\\']' . preg_quote( $constant, '/' ) . '["\\']/';
-          if ( preg_match( $pattern, $config ) ) {
+              $pattern = '/define\s*\(\s*["\x27]' . preg_quote( $constant, '/' ) . '["\x27]/';
+              if ( preg_match( $pattern, $config ) ) {
                   fwrite( STDERR, "Disposable wp-config already defines " . $constant . "\n" );
                   exit( 1 );
               }
