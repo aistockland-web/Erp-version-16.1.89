@@ -1265,7 +1265,9 @@ class Stockland_REST_Import_V16 {
 	 * @return void
 	 */
 	private function log_intake_channel( $job_id, $channel, $branch ) {
-		Stockland_Audit::log( get_current_user_id(), (int) $branch > 0 ? (int) $branch : null, 'DAILY_POS_INTAKE', null, null, null, $channel, 'Daily POS intake channel', 'IMPORT-' . (int) $job_id );
+		if ( ! Stockland_Audit::log( get_current_user_id(), (int) $branch > 0 ? (int) $branch : null, 'DAILY_POS_INTAKE', null, null, null, $channel, 'Daily POS intake channel', 'IMPORT-' . (int) $job_id ) ) {
+			error_log( 'Stockland ERP: audit event DAILY_POS_INTAKE could not be recorded.' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		}
 	}
 
 	/**

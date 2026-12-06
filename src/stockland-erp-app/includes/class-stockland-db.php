@@ -519,6 +519,9 @@ class Stockland_DB {
 		if ( is_array( $lock ) && ! empty( $lock['name'] ) ) {
 			self::read_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', (string) $lock['name'] ) );
 		}
+		if ( is_array( $lock ) && ! empty( $lock['stock_lock'] ) && is_array( $lock['stock_lock'] ) ) {
+			self::release_named_lock( $lock['stock_lock'] );
+		}
 	}
 
 	/**
@@ -529,7 +532,19 @@ class Stockland_DB {
 	 * @param int    $timeout Maximum seconds to wait for the advisory lock.
 	 */
 	public static function acquire_day_lock( $location_id, $business_date, $timeout = 10 ) {
-		return self::acquire_named_lock( 'day_' . (int) $location_id . '_' . preg_replace( '/[^0-9]/', '', (string) $business_date ), $timeout );
+		// Stock availability is a per-location fact regardless of business date, so a location-wide stock lock is
+		// taken first. Without it a back-dated and a same-day operation could both pass the availability check.
+		$stock = self::acquire_named_lock( 'stock_' . (int) $location_id, $timeout );
+		if ( ! $stock['ok'] ) {
+			return $stock;
+		}
+		$day = self::acquire_named_lock( 'day_' . (int) $location_id . '_' . preg_replace( '/[^0-9]/', '', (string) $business_date ), $timeout );
+		if ( ! $day['ok'] ) {
+			self::release_named_lock( $stock );
+			return $day;
+		}
+		$day['stock_lock'] = $stock;
+		return $day;
 	}
 
 	/**

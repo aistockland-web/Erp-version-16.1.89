@@ -2678,7 +2678,9 @@ class Stockland_REST_App extends Stockland_REST_Base {
 		wp_set_password( $new, $uid );
 		WP_Session_Tokens::get_instance( $uid )->destroy_others( wp_get_session_token() );
 		wp_set_auth_cookie( $uid, false, '', wp_get_session_token() );
-		Stockland_Audit::log( $uid, null, 'USER_PASSWORD_CHANGED', null, null, null, null, 'password changed by the user', 'USER-' . $uid );
+		if ( ! Stockland_Audit::log( $uid, null, 'USER_PASSWORD_CHANGED', null, null, null, null, 'password changed by the user', 'USER-' . $uid ) ) {
+			error_log( 'Stockland ERP: audit event USER_PASSWORD_CHANGED could not be recorded for user ' . (int) $uid ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		}
 		return rest_ensure_response( array( 'changed' => true ) );
 	}
 
