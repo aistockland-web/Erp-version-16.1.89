@@ -25,7 +25,7 @@
     },
     "source_patch_sha256": "8c13190bb838a39b2d74f69a372d44c73d1f560616642ce1a36ecf27d7edcdde",
     "fresh_install_ddl_patch_sha256": "104b9b28bb20105dc282b11c17982633c5ff5b8e1d34a299f1adc29bec608fbc",
-    "canonical_source_commit": "471bfc55a4100b2b3fe330de305c50e3f3941515",
+    "canonical_source_commit": "86be7c124e891bde4110b1644c8cff571a2fe012",
     "github_release_id": null,
     "provenance_note": "The canonical editable source is maintained in the repository. canonical_source_commit records the exact Git checkout used for this build (the pull-request merge commit in PR verification). The one-pack installer is deterministically generated from that checkout; CI records the workflow run, artifact ID and independently verifiable SHA-256. A GitHub Release/tag is not claimed unless a release ID is separately recorded."
   },
@@ -50,7 +50,7 @@
     "approval_note": "The 24 bundled Amharic ERP SOPs are Owner-approved per the Owner decision recorded on 2 December 2026. They are available in HR for editing and controlled revision; no per-SOP legal evidence submission or additional approval ceremony is required. This decision does not supersede separate legal evidence requirements for statutory payroll rules or private personnel records."
   },
   "file_inventory": {
-    "count": 128,
+    "count": 129,
     "manifest_excludes_itself": true,
     "files": [
       {
@@ -60,8 +60,8 @@
       },
       {
         "path": "CHANGELOG.md",
-        "bytes": 9476,
-        "sha256": "9aee4945a942e4677584d46fa72512010bb1bf9ecefe0f93c757793a74fdbd64"
+        "bytes": 10333,
+        "sha256": "bfd681b483397e9579fc814fd55e6a1ef75d27994860ef9341aa7c9fc0d98608"
       },
       {
         "path": "GO_LIVE_RUNBOOK.md",
@@ -75,13 +75,13 @@
       },
       {
         "path": "README.md",
-        "bytes": 10853,
-        "sha256": "8b3e7b9886c264322bcde6ca16346cbfa447419bda6b568cc2c3a08508d7d991"
+        "bytes": 11146,
+        "sha256": "b9bc2a4dc9fa49e86939df7e74c08b74f02708dab0c18486f7e2c597f453baec"
       },
       {
         "path": "SBOM.spdx.json",
-        "bytes": 70338,
-        "sha256": "59bcf855be230239008e341f7072c2e3d61e0ef92caa4c8022bd629957884c73"
+        "bytes": 70871,
+        "sha256": "5cb235ccad6dab9b85bd4867028a10b441ae478db33fbe657be889b5ec59da90"
       },
       {
         "path": "assets/admin-setup.js",
@@ -90,18 +90,18 @@
       },
       {
         "path": "assets/app.css",
-        "bytes": 262277,
-        "sha256": "040737fc750ab2322ba596dcabc5440c608afcd8bc89f3c9fc8aeaee98e9f3fb"
+        "bytes": 270797,
+        "sha256": "302d091c42ba6cfe8ea0ce353d23860530c512c159795261bef0eccabe7b297c"
       },
       {
         "path": "assets/app.js",
-        "bytes": 618771,
-        "sha256": "a61b1a7e737d46ce94fc6e909de90c7d0510dd49fa828742dca5594e4a510971"
+        "bytes": 632581,
+        "sha256": "1cbce1d272434f2e3756498726a1b8eec7619da67165626a4337a57c4256462c"
       },
       {
         "path": "assets/app.min.css",
-        "bytes": 250010,
-        "sha256": "3aeb5da8016c8f9be295e5bb31cfa4c23d6e9615e52df0c53e23b8a8e9af47a7"
+        "bytes": 258420,
+        "sha256": "5192a67e11800e36e4c9ec6003028f92da15dd54171e535a962b18d4034befce"
       },
       {
         "path": "assets/bootstrap.min.css",
@@ -175,13 +175,13 @@
       },
       {
         "path": "assets/css/14-table-holders-legacy-colors.css",
-        "bytes": 6144,
-        "sha256": "af3aec7874c74dbb42a779079de1595b0df8cb42e30e33d6e9d3c924c8a322f2"
+        "bytes": 14663,
+        "sha256": "d8a3e0bcb27d291c4b2baa367dde0818ca4b3ed743e7c2c3da55aa3c6c12450a"
       },
       {
         "path": "assets/css/modules.json",
-        "bytes": 753,
-        "sha256": "b8b664c49a5e623c690090090ac586235633e457e1ba6f2808bf23f075aea210"
+        "bytes": 723,
+        "sha256": "c678a77d8f831947fd530f955ccb6816f774947034c790502566da8d79a2422f"
       },
       {
         "path": "assets/icon-180.png",
@@ -206,7 +206,7 @@
       {
         "path": "assets/manifest.json",
         "bytes": 995,
-        "sha256": "db2296a83ef4d4747223de7e9793b8ec70144740e0270dc40b518ed61e926920"
+        "sha256": "c452a4480e2c7eb869941835d78a19ea4b8df58a6f2658d6d4ea004512143a36"
       },
       {
         "path": "assets/pwa.js",
@@ -250,8 +250,8 @@
       },
       {
         "path": "includes/class-stockland-activator.php",
-        "bytes": 95881,
-        "sha256": "7e80fb78e0619d9f8e0a9cd38145675d0e993af214de46d94b1db168c1bee4de"
+        "bytes": 95845,
+        "sha256": "cf174c79f52fba0b61cd0b98b4b5fa95d3f46f49d32bf9caa05dcd04395bc58f"
       },
       {
         "path": "includes/class-stockland-admin.php",
@@ -274,14 +274,19 @@
         "sha256": "3d544917ed8a0f417877003583be60f8edb2b7f52c5d292a52ccd8cbb13b2f0d"
       },
       {
+        "path": "includes/class-stockland-brand.php",
+        "bytes": 6095,
+        "sha256": "ac0ff03559b20432369963fc48546c2008ac4152e39e7f613d17d83842232313"
+      },
+      {
         "path": "includes/class-stockland-business-calendar.php",
         "bytes": 8835,
         "sha256": "bf6ffd2df4520dff063a6deb0f768d40c8bada837b70510b2ea29532c143e3e2"
       },
       {
         "path": "includes/class-stockland-cli.php",
-        "bytes": 4666,
-        "sha256": "c8912ef2c3e659d355c4d8821bac98a89e1d1826760834ea18449b039a7fecb0"
+        "bytes": 4660,
+        "sha256": "3aa58abbd1577ba9d00db8357cb20db599eb051d108eb445b94f8aaadee46246"
       },
       {
         "path": "includes/class-stockland-csv.php",
@@ -290,8 +295,8 @@
       },
       {
         "path": "includes/class-stockland-db.php",
-        "bytes": 26098,
-        "sha256": "9221dda5fddf4d98b723d6525601316be555b8b4b232c4dd22b0245357eef564"
+        "bytes": 26725,
+        "sha256": "dfaee5bf1d212e5e4cd37ddb9b918af49546eb8b3fb58b4782299ea2033de4cf"
       },
       {
         "path": "includes/class-stockland-deactivator.php",
@@ -300,13 +305,13 @@
       },
       {
         "path": "includes/class-stockland-frontend.php",
-        "bytes": 36232,
-        "sha256": "745f343752ab8a5cdfaad57e71baec19afcf34612c0ed77b31fff8248c4af3bc"
+        "bytes": 36671,
+        "sha256": "f42fcdb66e6c613a49b1abc2dfa37710197caad62dc6dd955813fd7999892468"
       },
       {
         "path": "includes/class-stockland-hr-document-text.php",
-        "bytes": 10225,
-        "sha256": "6715879c57b3857f19d32cc76855645f7d5b052f00fc75fe55a31b7c0673a7f7"
+        "bytes": 14016,
+        "sha256": "89b5cab778bae0ad4b29a709c711823b00eb2ec789cf7c9d5239bdf67e0fb6ee"
       },
       {
         "path": "includes/class-stockland-hr-lifecycle.php",
@@ -325,8 +330,8 @@
       },
       {
         "path": "includes/class-stockland-hr.php",
-        "bytes": 28667,
-        "sha256": "51f99ad5d0bc0b6397c9f1c17359f95eb3ead147fff98cba472fe4ffa6081fcd"
+        "bytes": 28656,
+        "sha256": "36679e361169cfdb626b011232a0818abe2c2629eae8471cb799f4cb1ab5a424"
       },
       {
         "path": "includes/class-stockland-installer.php",
@@ -345,8 +350,8 @@
       },
       {
         "path": "includes/class-stockland-money.php",
-        "bytes": 6449,
-        "sha256": "62ce7022b9d1fafd511fe40bda7e12bbcdeca71a269d723f4c84c85df342c73a"
+        "bytes": 6431,
+        "sha256": "53fe613173f837be16078d0448554b95394f4526456f94cd8e34d5273037e726"
       },
       {
         "path": "includes/class-stockland-notifications.php",
@@ -420,8 +425,8 @@
       },
       {
         "path": "includes/class-stockland-xlsx.php",
-        "bytes": 19889,
-        "sha256": "ca5737ec17ab5b30a2776428a02fb4d1eb1c3c24139cb7b63b9ecc787c5f6f53"
+        "bytes": 19833,
+        "sha256": "6fc1432d6e262c8447230479f68083fb5cd8bd943bca6fa66c6a873c029065f3"
       },
       {
         "path": "includes/rest/class-rest-accounting.php",
@@ -430,8 +435,8 @@
       },
       {
         "path": "includes/rest/class-rest-app.php",
-        "bytes": 258227,
-        "sha256": "f0955cd4a5fc92a1a79e762acdc3f961a1f1df7a7b390182a89a3fa9c1633308"
+        "bytes": 262185,
+        "sha256": "8c41504207c58f00c6e02db0e263b78783b07d1e780ae69ba8e9a0d14ab5ae32"
       },
       {
         "path": "includes/rest/class-rest-calendar.php",
@@ -460,13 +465,13 @@
       },
       {
         "path": "includes/rest/class-rest-import-v16.php",
-        "bytes": 171888,
-        "sha256": "d3c255e97f5ddd4418c7d94498ab5ce9029dce5b598b883ae00689969adb1406"
+        "bytes": 172034,
+        "sha256": "f7bda88c5e956cb16f176723423a539fe937e82d362209ea62497e2adb8027f5"
       },
       {
         "path": "includes/rest/class-rest-inventory-report-v16.php",
-        "bytes": 32396,
-        "sha256": "8f8ae8b0e0b242d02429e5b2c36bad52622bd0cddb910e20b9b955b3bc830b6e"
+        "bytes": 32358,
+        "sha256": "b4e743865326c7e3823c785b2b5235e23a45b0b54cd6bc5bc5730e233792e2ab"
       },
       {
         "path": "includes/rest/class-rest-locations.php",
@@ -525,8 +530,8 @@
       },
       {
         "path": "includes/rest/class-rest-sop-library.php",
-        "bytes": 7925,
-        "sha256": "11432d58089aac9b40c16a4677f7dd372fed7c512f7849ee0f7fead3210f9d74"
+        "bytes": 23984,
+        "sha256": "8282dff6a527e181447969acf0fbf9fb5d7a6e3f713f54ba0266b8fb569404c6"
       },
       {
         "path": "includes/rest/class-rest-stock.php",
@@ -545,8 +550,8 @@
       },
       {
         "path": "resources/erp-sops/manifest.json",
-        "bytes": 24957,
-        "sha256": "10cc105d659d76fa85f5cfd168a301dcdd0b3da3ac5376af13d8803b2674ec3f"
+        "bytes": 24933,
+        "sha256": "8048e28e42c255c40e7fc1adf0e889d6ca38810230f2d2e094b99fe5597f17ae"
       },
       {
         "path": "resources/erp-sops/payloads/STK_ERP_SOP_001.php",
@@ -670,8 +675,8 @@
       },
       {
         "path": "stockland-inventory.php",
-        "bytes": 13530,
-        "sha256": "078bbe348ee51b6b1b3488d986409874d2dc3a0bbbbdd91e971fa92781dd297a"
+        "bytes": 13604,
+        "sha256": "c32222c11b68a2b1169a8df8efd7d5dc925f341e5c1085efdf3a8ec8cca4d78b"
       },
       {
         "path": "templates/Stockland_Master_Import_Template.xlsx",
@@ -698,7 +703,7 @@
   "installation_repair": {
     "version": "16.2.16",
     "fixes": [
-      "One-click WordPress System Control runner for sequential Core → Finance → HR setup",
+      "One-click WordPress System Control runner for sequential Core \u2192 Finance \u2192 HR setup",
       "Protected HR/Payroll continuation in System Control",
       "Bounded 160-step setup browser runner",
       "HR structural-gap progress detection",
