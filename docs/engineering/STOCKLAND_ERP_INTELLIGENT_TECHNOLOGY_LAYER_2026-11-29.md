@@ -911,3 +911,40 @@ The Notion workspace's free block limit rejected the attempted insertion into th
 ### Notion record limitation
 
 The attempt to append this checkpoint to the existing Notion architecture page was rejected by Notion because the workspace has exhausted its free block allowance. No Notion content changed. This repository execution plan and PR #164 are the durable records; do not retry Notion block creation automatically.
+
+
+## Execution checkpoint — refreshed repository refs and document-intake boundary (6 December 2026)
+
+### Opening refs
+- Active directive: `AGENTS.md` dated 28 November 2026 was read first. It keeps product identity at 16.2.18, prohibits Codespaces, and preserves the Owner reference installer byte-for-byte.
+- Work branch: `infra/stockland-intelligent-technology-layer-2026-11-29`, exact ref HEAD `dc893acba8b6c2c3fa07567c14557a4ddcf68a4f`.
+- Canonical delivery branch live ref: `86be7c124e891bde4110b1644c8cff571a2fe012`.
+- Current compare: 111 commits ahead, 35 behind; merge base `2fec5bae0af45180e57e93965405c117e0114710`. PR #164's stored base snapshot remains `471bfc55a4100b2b3fe330de305c50e3f3941515`, which is not the current live delivery head. Do not rebase, merge, or bulk-sync automatically.
+- PR #164 remains OPEN, Draft and unmerged. Head `dc893acba8b6c2c3fa07567c14557a4ddcf68a4f`.
+
+### Exact-head CI evidence rechecked
+- Intelligent Layer run [46823314969](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46823314969): 2/2 jobs successful.
+- Disposable WordPress bridge E2E [46823314944](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46823314944): 4/4 jobs successful (MariaDB 10.11 and MySQL 8.0 × PHP 8.3 and 8.4).
+- Fail-closed security [46823314955](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46823314955): 2/2 jobs successful.
+- PHP runtime/security [46823314950](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46823314950): 2/2 jobs successful.
+- Master-installer disposable verification [46823314927](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/46823314927): 6 successful jobs; optional exact-head maintenance-installer artifact job skipped. No installer artifact was produced by that skipped job.
+- No failed jobs were present in these five runs; no failure log/root-cause repair was required for this checkpoint. A fresh commit-associated workflow-run query returned no additional runs; the evidence above is the existing recorded run set, not a newly triggered run.
+
+### Document-intake source review
+- Re-read `ci/qa/test_document_intake_contract.py` and `infra/stockland-intelligent-layer/contracts/document-intake.v1.json`.
+- Contract remains `CONTRACT_ONLY_NOT_ENABLED`; Gmail runtime OAuth is not configured and Drive is blocked for lack of a supported connector.
+- Connector permissions are read-only metadata listing/reading; no mailbox modification, Drive download/share, attachment bytes to Worker/D1, document content in model prompts/logs, or source identifiers/content hashes in D1 are permitted.
+- Destination must be explicitly selected by an authorized ERP user. Missing, ambiguous or unsupported destination rejects closed. Daily Sales, Product Master and Receiving remain separate and point only to their existing ERP workflows. Daily POS release remains assigned Branch Manager-only.
+- Worker ingress and Workflow remain restricted to exactly `ERP_REPORT_READ`; `INTAKE_VALIDATE`, inventory bridge dispatch and reconciliation dispatch remain disabled. No intake operation is activated by this checkpoint.
+
+### Owner-controlled prerequisites still outstanding
+- Approved Gmail OAuth runtime and exact label scope.
+- Supported Drive connector and exact owner-approved folder IDs.
+- Owner-approved encrypted private file storage, key rotation/recovery and encrypted backup proof.
+- ERP-controlled source identity, digest/audit implementation and destination authorization in the existing import paths.
+- For any external Worker bridge activation: selected hosting path officially supporting authenticated HTTPS server-to-server requests, dedicated scoped WordPress service account, individually assigned bridge capability, revocable Application Password and separately provisioned HMAC secrets. No credentials/resources are provisioned here.
+
+### Protected and production boundaries
+- Owner reference artifact remains `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. It was not downloaded, modified, rebuilt or replaced in this target.
+- No production ERP/database access or mutation, synthetic live transaction, PII/private HR data transfer, external model spend, Cloudflare resource/secret/deployment, merge, formal release or production installation/deployment.
+- This is a documentation-only checkpoint; it does not claim new application functionality or a fresh CI run.
