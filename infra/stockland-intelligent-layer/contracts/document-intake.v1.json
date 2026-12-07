@@ -1,86 +1,165 @@
 {
   "contract_id": "stockland.document-intake",
-  "contract_version": 1,
+  "contract_version": 2,
   "product_version": "16.2.18",
-  "enabled": false,
-  "status": "CONTRACT_ONLY_NOT_ENABLED",
-  "source_connectors": {
-    "gmail": {
-      "runtime_status": "NOT_CONFIGURED",
-      "chatgpt_connector_status": "AVAILABLE_BUT_NOT_USED",
-      "access_mode": "READ_ONLY",
-      "scope": "OWNER_APPROVED_LABELS_ONLY",
-      "allowed_operations": [
-        "LIST_MESSAGES_IN_APPROVED_LABELS",
-        "READ_MESSAGE_METADATA",
-        "READ_ATTACHMENT_METADATA"
+  "enabled": true,
+  "status": "ERP_NATIVE_UPLOAD_AND_STAGING_AVAILABLE_OPTIONAL_CONNECTORS_NOT_REQUIRED",
+  "architecture": {
+    "system_of_record": "WORDPRESS_PHP_MYSQL",
+    "execution_location": "SAME_STOCKLAND_ERP_APPLICATION_AND_SELECTED_ERP_HOST",
+    "core_workflows_independent_of_external_services": true,
+    "required_external_services": [],
+    "external_orchestration_is_optional": true
+  },
+  "native_erp_workflows": {
+    "enabled": true,
+    "authenticated_in_erp_ui_and_existing_rest_routes": true,
+    "human_selects_existing_business_workflow": true,
+    "model_may_suggest_workflow": true,
+    "model_may_infer_destination_or_submit": false,
+    "source_uploads_are_processed_by_existing_erp_php_services": true,
+    "source_file_retention": "POS_AND_PRODUCT_MASTER_UPLOAD_BYTES_ARE_PROCESSED_FROM_THE_REQUEST_TEMP_FILE; ERP STORES SHA256 SOURCE METADATA AND NORMALIZED STAGED ROWS; THE IMPORT FLOW DOES NOT ARCHIVE THE ORIGINAL UPLOAD",
+    "daily_pos": {
+      "format": [
+        "CSV",
+        "XLSX"
       ],
-      "forbidden_operations": [
-        "READ_UNSCOPED_MAIL",
-        "MARK_READ",
-        "MODIFY_LABELS",
-        "MOVE",
-        "DELETE",
-        "SEND",
-        "REPLY",
-        "FORWARD",
-        "CREATE_DRAFT"
-      ]
+      "preview_route": "/wp-json/stockland/v16/import/daily-sales/preview",
+      "release_route": "/wp-json/stockland/v16/import/daily-sales/commit",
+      "parser": [
+        "Stockland_CSV",
+        "Stockland_XLSX"
+      ],
+      "validation": [
+        "UPLOAD_ERROR_AND_SIZE",
+        "FILE_EXTENSION",
+        "HEADER_AND_MAPPING",
+        "ROW_AND_BUSINESS_RULES",
+        "BRANCH_AND_BUSINESS_DATE",
+        "SOURCE_TOTALS_RECONCILIATION",
+        "SHA256_IDEMPOTENCY"
+      ],
+      "staging_table": "stock_import_jobs",
+      "staging_rows_table": "stock_import_rows",
+      "staged_import_type": "DAILY_SALES",
+      "preview_or_upload_posts_sales": false,
+      "final_release_authority": "ASSIGNED_BRANCH_MANAGER_ONLY",
+      "commit_route_permission": "Stockland_Authority::can_daily_commit"
     },
-    "google_drive": {
-      "runtime_status": "BLOCKED_NO_SUPPORTED_CONNECTOR",
-      "access_mode": "READ_ONLY",
-      "scope": "OWNER_APPROVED_FOLDER_IDS_ONLY",
-      "allowed_operations": [
-        "LIST_FILES_IN_APPROVED_FOLDERS",
-        "READ_FILE_METADATA"
+    "product_master": {
+      "format": [
+        "XLSX"
       ],
-      "forbidden_operations": [
-        "READ_UNSCOPED_FILES",
-        "DOWNLOAD",
-        "CREATE",
-        "UPDATE",
-        "MOVE",
-        "TRASH",
-        "DELETE",
-        "SHARE"
-      ]
+      "preview_route": "/wp-json/stockland/v16/import/products/preview",
+      "commit_route": "/wp-json/stockland/v16/import/products/commit",
+      "parser": "Stockland_XLSX",
+      "validation": [
+        "UPLOAD_ERROR_AND_SIZE",
+        "FILE_EXTENSION",
+        "HEADER_AND_MAPPING",
+        "SKU_AND_VARIANT_IDENTITY",
+        "BARCODE_AND_GTIN",
+        "DUPLICATES",
+        "SHA256_IDEMPOTENCY"
+      ],
+      "staging_table": "stock_import_jobs",
+      "staging_rows_table": "stock_import_rows",
+      "staged_import_type": "PRODUCT_MASTER",
+      "physical_stock_or_quantity_fields_allowed": false,
+      "commit_authority": "EXISTING_MANAGEMENT_OWNER_AUTHORITY",
+      "physical_stock_owner": "WAREHOUSE_RECEIVING"
+    },
+    "receiving": {
+      "intake_type": "EXISTING_PURCHASE_ORDER_WORKFLOW_NOT_A_GENERIC_FILE_IMPORT",
+      "purchase_order_entry_authority": "ACTIVE_STOCKLAND_MANAGEMENT_PROFILE",
+      "approval_authority": "SEPARATE_OWNER_APPROVAL_BY_A_DIFFERENT_USER",
+      "receive_route": "/wp-json/stockland/v16/accounting/purchase-orders/{id}/receive",
+      "receive_authority": "ACTIVE_STOCKLAND_WAREHOUSE_MANAGER",
+      "receive_uses_actual_accepted_quantities": true,
+      "requires_owner_approved_purchase_order": true,
+      "direct_free_form_receipt_creation_allowed": false,
+      "direct_free_form_receipt_response": "purchase_order_required_HTTP_409",
+      "external_or_model_receive_action_allowed": false
     }
   },
-  "destination_selection": {
-    "required": true,
-    "selected_by": "AUTHORIZED_ERP_USER",
-    "model_may_suggest": true,
-    "model_may_infer_or_select": false,
-    "allowed_destinations": [
-      "DAILY_SALES",
-      "PRODUCT_MASTER",
-      "RECEIVING"
-    ],
-    "missing_destination": "REJECT_CLOSED",
-    "ambiguous_destination": "REJECT_CLOSED",
-    "unsupported_destination": "REJECT_CLOSED",
-    "default_destination": null,
-    "must_validate_active_user_and_location_scope": true
+  "document_processing": {
+    "csv_and_xlsx": {
+      "implementation": "EXISTING_STOCKLAND_CSV_AND_STOCKLAND_XLSX_PARSERS",
+      "use": [
+        "DAILY_POS_VALIDATION_AND_STAGING",
+        "PRODUCT_MASTER_VALIDATION_AND_STAGING"
+      ],
+      "extraction_and_business_validation_are_native": true
+    },
+    "docx_and_txt": {
+      "implementation": "EXISTING_STOCKLAND_HR_DOCUMENT_TEXT",
+      "supported_operations": [
+        "DOCX_TEXT_EXTRACTION",
+        "TXT_UTF8_TEXT_EXTRACTION",
+        "CONTROLLED_TEXT_EDIT_AND_REBUILD"
+      ],
+      "safe_xml_processing": true
+    },
+    "pdf_and_images": {
+      "private_hr_vault_storage_supported": true,
+      "general_text_extraction_or_ocr_implemented": false,
+      "unsupported_extraction_must_not_be_claimed": true
+    }
   },
-  "content_handling": {
-    "download_enabled": false,
-    "attachment_bytes_to_worker": false,
-    "attachment_bytes_to_d1": false,
-    "message_or_document_content_to_model_prompt": false,
-    "content_to_execution_logs": false,
-    "unapproved_storage_allowed": false,
-    "storage_status": "BLOCKED_UNTIL_OWNER_APPROVED_ENCRYPTED_PRIVATE_STORAGE_AND_RECOVERY",
-    "source_identity_storage": "ERP_CONTROLLED_AUDIT_ONLY_AFTER_APPROVED_IMPLEMENTATION",
-    "content_sha256_storage": "ERP_CONTROLLED_AUDIT_ONLY_AFTER_APPROVED_IMPLEMENTATION",
-    "deduplication_authority": "ERP_CONTROLLED_AUDIT_ONLY",
-    "d1_may_store_source_ids_or_content_hashes": false
+  "private_document_storage": {
+    "implementation": "EXISTING_STOCKLAND_HR_PRIVATE_VAULT_IN_THE_SAME_ERP_PLUGIN",
+    "requires_separate_server_or_storage_provider": false,
+    "scope": "PRIVATE_HR_DOCUMENTS_AND_RESOURCES; NOT THE POS_OR_PRODUCT_MASTER_SOURCE_FILE_ARCHIVE",
+    "encryption": "AES-256-GCM_V1_AND_V2_KEY_ID_BOUND_ENVELOPES",
+    "key_configuration": [
+      "STOCKLAND_PRIVATE_VAULT_KEYRING",
+      "STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID",
+      "LEGACY_STOCKLAND_PRIVATE_VAULT_KEY"
+    ],
+    "key_material_location": "PROTECTED_ERP_HOST_CONFIGURATION_NOT_PLUGIN_SOURCE_OR_DATABASE",
+    "storage_root_configuration": "STOCKLAND_PRIVATE_VAULT_DIR",
+    "storage_root_policy": "ABSOLUTE_PATH_OUTSIDE_WORDPRESS_AND_DOCUMENT_ROOT",
+    "directory_permissions": "0700",
+    "encrypted_file_permissions": "0600",
+    "upload_limit_bytes": 10485760,
+    "accepted_types": [
+      "PDF",
+      "DOCX",
+      "XLSX",
+      "TXT",
+      "PNG",
+      "JPG",
+      "JPEG"
+    ],
+    "mime_and_size_validation": true,
+    "atomic_encrypted_writes": true,
+    "plaintext_sha256_integrity_check": true,
+    "key_rotation_and_legacy_encryption_cli": true,
+    "recovery_requirement": "BACKUP_THE_PRIVATE_VAULT_AND_THE_CORRESPONDING_PROTECTED_KEYRING; RESTORE_BOTH_TO_THE_SAME_ERP_HOST_BEFORE_ACCESS_OR_KEY_ROTATION",
+    "missing_key_or_unsafe_path_behavior": "FAIL_CLOSED"
+  },
+  "optional_source_connectors": {
+    "gmail": {
+      "enabled": false,
+      "required_for_core_erp": false,
+      "absence_blocks_native_upload_or_staging": false,
+      "purpose": "OPTIONAL_FUTURE_READ_ONLY_IMPORT_CONVENIENCE"
+    },
+    "google_drive": {
+      "enabled": false,
+      "required_for_core_erp": false,
+      "absence_blocks_native_upload_or_staging": false,
+      "purpose": "OPTIONAL_FUTURE_READ_ONLY_IMPORT_CONVENIENCE"
+    }
   },
   "worker_dispatch": {
     "operation": "INTAKE_VALIDATE",
-    "status": "WAITING_FOR_ERP_BRIDGE",
+    "status": "DISABLED_NOT_PART_OF_CORE_ERP_NATIVE_INTAKE",
     "enabled": false,
-    "payload_fields": [
+    "connected_operations": [
+      "ERP_REPORT_READ"
+    ],
+    "payload_fields_if_ever_used": [
       "erp_job_id",
       "operation"
     ],
@@ -91,52 +170,35 @@
     "may_access_mysql": false,
     "generic_sql_or_crud_endpoint": false
   },
-  "destinations": {
-    "DAILY_SALES": {
-      "preview_route": "/wp-json/stockland/v16/import/daily-sales/preview",
-      "release_route": "/wp-json/stockland/v16/import/daily-sales/commit",
-      "external_action": "PREVIEW_ONLY",
-      "external_release_allowed": false,
-      "final_release_authority": "ASSIGNED_BRANCH_MANAGER_ONLY",
-      "upload_or_validation_is_release": false
-    },
-    "PRODUCT_MASTER": {
-      "preview_route": "/wp-json/stockland/v16/import/products/preview",
-      "commit_route": "/wp-json/stockland/v16/import/products/commit",
-      "external_action": "PREVIEW_ONLY",
-      "external_commit_allowed": false,
-      "commit_authority": "EXISTING_MANAGEMENT_OWNER_AUTHORITY",
-      "physical_stock_quantities_allowed": false,
-      "physical_stock_owner": "WAREHOUSE_RECEIVING"
-    },
-    "RECEIVING": {
-      "receive_route": "/wp-json/stockland/v16/accounting/purchase-orders/{id}/receive",
-      "external_action": "NO_RECEIVE_ACTION",
-      "external_receive_allowed": false,
-      "requires_approved_purchase_order": true,
-      "approval_sequence": [
-        "MANAGEMENT_ENTRY",
-        "SEPARATE_OWNER_APPROVAL",
-        "ACTIVE_WAREHOUSE_MANAGER_ACCEPTS_ACTUAL_QUANTITIES"
-      ],
-      "legacy_free_form_receipt_response": "purchase_order_required_HTTP_409"
-    }
+  "external_data_handling": {
+    "attachment_bytes_to_worker": false,
+    "attachment_bytes_to_d1": false,
+    "document_content_to_model_prompts": false,
+    "document_content_to_execution_logs": false,
+    "pii_to_external_orchestration": false,
+    "d1_may_store_erp_business_records_or_pii": false,
+    "erp_controlled_import_hash_and_row_metadata_stays_in_erp_mysql": true
   },
+  "human_authority_invariants": [
+    "UPLOAD_OR_PREVIEW_IS_NOT_APPROVAL_OR_POSTING",
+    "ASSIGNED_BRANCH_MANAGER_IS_FINAL_AND_SOLE_DAILY_POS_RELEASE_APPROVER",
+    "PRODUCT_MASTER_COMMIT_RETAINS_EXISTING_MANAGEMENT_OWNER_AUTHORITY",
+    "RECEIVING_REQUIRES_MANAGEMENT_ENTRY_SEPARATE_OWNER_APPROVAL_AND_WAREHOUSE_MANAGER_ACCEPTANCE",
+    "NO_EXTERNAL_CONNECTOR_OR_AGENT_CAN_RELEASE_POS_COMMIT_PRODUCT_MASTER_OR_RECEIVE_STOCK"
+  ],
   "enablement_gates": [
-    "OWNER_APPROVED_GMAIL_LABEL_SCOPE_AND_RUNTIME_OAUTH",
-    "SUPPORTED_GOOGLE_DRIVE_CONNECTOR_AND_OWNER_APPROVED_FOLDER_SCOPE",
-    "OWNER_APPROVED_ENCRYPTED_PRIVATE_FILE_STORAGE",
-    "KEY_ROTATION_RECOVERY_AND_ENCRYPTED_BACKUP_PROOF",
-    "EXPLICIT_DESTINATION_SELECTION_AND_EXISTING_ERP_AUTHORIZATION",
-    "ERP_CONTROLLED_SOURCE_ID_AND_SHA256_AUDIT_IMPLEMENTATION",
-    "SEPARATE_SECURITY_AND_EXACT_HEAD_TESTS"
+    "EXISTING_ERP_ROLE_CAPABILITY_AND_LOCATION_AUTHORIZATION",
+    "NATIVE_FILE_SIZE_MIME_FORMAT_AND_CONTENT_VALIDATION",
+    "ERP_CONTROLLED_SHA256_IDEMPOTENCY_AND_STAGING",
+    "EXACT_HEAD_REGRESSION_SECURITY_AND_DATABASE_MATRIX",
+    "FOR_PRIVATE_HR_VAULT_USE_CONFIGURE_PROTECTED_KEYRING_AND_OUTSIDE_WEBROOT_DIRECTORY_ON_SELECTED_ERP_HOST"
   ],
   "invariants": [
     "WORDPRESS_PHP_MYSQL_IS_THE_ONLY_ERP_SYSTEM_OF_RECORD",
+    "NATIVE_ERP_DOCUMENT_INTAKE_DOES_NOT_REQUIRE_GMAIL_OR_GOOGLE_DRIVE",
     "DAILY_POS_PRODUCT_MASTER_AND_RECEIVING_REMAIN_SEPARATE",
     "NO_AUTOMATIC_APPROVAL_RELEASE_COMMIT_RECEIPT_OR_POSTING",
-    "ASSIGNED_BRANCH_MANAGER_IS_FINAL_AND_SOLE_DAILY_POS_RELEASE_APPROVER",
-    "NO_ATTACHMENT_BYTES_OR_PII_IN_WORKER_D1_LOGS_OR_MODEL_PROMPTS",
+    "WORKER_AND_D1_NEVER_RECEIVE_DOCUMENT_BYTES_PII_OR_BUSINESS_RECORDS",
     "NO_GENERIC_SQL_CRUD_OR_DIRECT_MYSQL_ACCESS"
   ]
 }

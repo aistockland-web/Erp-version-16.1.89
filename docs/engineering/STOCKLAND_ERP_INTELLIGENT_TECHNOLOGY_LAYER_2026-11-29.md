@@ -986,3 +986,30 @@ Documentation-only commit: `cdba2ed184c779acd751a526c90f9b337f1842fa`.
 - Owner reference artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`, remains untouched. No rebuild, replacement, download, install, or deployment.
 - No production ERP/database access or mutation, no Cloudflare resource/secret/deployment, no paid service/model spend, no merge, no formal release.
 - This checkpoint records existing evidence and owner prerequisites; it does not claim a new application feature or a fresh bridge/security run on `cdba2ed...`.
+
+
+## Owner architecture correction — ERP-native document intake (7 December 2026)
+
+The earlier connector-gated document-intake note in this plan and the original `document-intake.v1.json` overstated Gmail/Drive and separate encrypted storage as prerequisites. That was an architecture error and is superseded by this decision.
+
+**Stockland ERP 16.2.18 is standalone.** Its core document intake and validation must run inside the existing ERP plugin on the selected ERP host. Gmail, Google Drive, Cloudflare Worker/Workflows and any third-party document service are optional adapters only. Absence of any such connector must not disable the core ERP.
+
+### Existing implementation verified on the branch
+
+- Daily POS has in-product authenticated CSV/XLSX upload, separate preview and commit routes, existing CSV/XLSX parsing, header/mapping and business-row validation, branch/date scope, SHA-256 idempotency, and ERP-native `stock_import_jobs` / `stock_import_rows` staging. Upload/preview is not posting; the assigned Branch Manager remains the final and sole release approver.
+- Product Master has its own XLSX preview/commit routes, mapping and product-identity validation, SHA-256 idempotency, and separate `PRODUCT_MASTER` staging in the ERP. Physical stock/quantity columns are rejected. Existing Management/Owner commit authority remains.
+- Receiving is not a shared document-import destination. It stays in the existing Central Warehouse purchase-order process: Management enters the PO, a different Owner approves, and the active Warehouse Manager accepts actual quantities through the approved-PO receive route. Direct manual receipt creation/completion remains rejected.
+- The same ERP plugin includes `Stockland_HR_Private_Vault`: AES-256-GCM V1/V2, keyring/key IDs, MIME/size checks, SHA-256 integrity, atomic encrypted writes, outside-public-webroot path checks and owner-only filesystem permissions. This is native same-host storage, not a separate storage provider. Preserve the configured keys and encrypted vault backup together for recovery/rotation.
+- Existing extraction is format-specific: CSV/XLSX parsers for business imports; DOCX/TXT text extraction in `Stockland_HR_Document_Text`. PDF/images are accepted by the HR vault, but this source does not implement general PDF/OCR/image text extraction. Do not claim OCR or general document understanding where no parser exists.
+- Original Daily POS/Product Master upload bytes are processed from PHP request temporary files; their source filename/hash and normalized staged rows are stored in ERP MySQL. Do not claim that the original spreadsheets are archived in the private HR vault.
+
+### Boundary for the optional intelligent layer
+
+The Worker remains disconnected from file bytes, the three import routes and all business writes. Its only connected operation remains `ERP_REPORT_READ`. Worker/D1/logs/model prompts must not receive document bytes, PII, source IDs/hashes or business records. `INTAKE_VALIDATE` being disabled at the external Worker ingress does **not** mean native ERP intake is disabled. No generic SQL/CRUD or direct MySQL capability is permitted.
+
+### Regression target and scope
+
+This target corrects the machine-readable contract, its regression tests, this runbook and the optional Worker README. It does not add a second import engine or external storage adapter, change the native business routes, change approval authority, alter database schema, change the product version, or touch the protected installer.
+
+Expected checks: JSON parse; Python document-intake contract tests; PHP static route/source contracts; Intelligent Layer; disposable WordPress bridge E2E; PHP 8.3/8.4 security/runtime; fail-closed security; and master-installer disposable verification on the exact new commit. Historical optional artifact-build skip is not a failure and does not replace the immutable Owner reference.
+

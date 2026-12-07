@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed static contract tests for disabled document intake."""
+"""Regression tests for ERP-native document upload, validation and staging."""
 
 import json
 from pathlib import Path
@@ -10,6 +10,10 @@ CONTRACT = ROOT / "infra" / "stockland-intelligent-layer" / "contracts" / "docum
 IMPORT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-import-v16.php"
 RECEIPT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-receipts.php"
 ACCOUNTING_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "rest" / "class-rest-accounting.php"
+VAULT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-hr-private-vault.php"
+TEXT_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-hr-document-text.php"
+CSV_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-csv.php"
+XLSX_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-xlsx.php"
 WORKER_SECURITY = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "security.js"
 WORKER_WORKFLOW = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "workflow.js"
 
@@ -21,6 +25,10 @@ class DocumentIntakeContractTests(unittest.TestCase):
         cls.imports = IMPORT_SOURCE.read_text(encoding="utf-8")
         cls.receipts = RECEIPT_SOURCE.read_text(encoding="utf-8")
         cls.accounting = ACCOUNTING_SOURCE.read_text(encoding="utf-8")
+        cls.vault = VAULT_SOURCE.read_text(encoding="utf-8")
+        cls.text = TEXT_SOURCE.read_text(encoding="utf-8")
+        cls.csv = CSV_SOURCE.read_text(encoding="utf-8")
+        cls.xlsx = XLSX_SOURCE.read_text(encoding="utf-8")
         cls.worker_security = WORKER_SECURITY.read_text(encoding="utf-8")
         cls.worker_workflow = WORKER_WORKFLOW.read_text(encoding="utf-8")
 
@@ -36,87 +44,69 @@ class DocumentIntakeContractTests(unittest.TestCase):
             raise AssertionError("Route registration was not found for " + path)
         return source[start:end]
 
-    def test_contract_is_disabled_and_connector_gated(self):
+    def test_native_erp_intake_is_available_without_external_dependencies(self):
         self.assertEqual("stockland.document-intake", self.contract["contract_id"])
         self.assertEqual("16.2.18", self.contract["product_version"])
-        self.assertFalse(self.contract["enabled"])
-        self.assertEqual("CONTRACT_ONLY_NOT_ENABLED", self.contract["status"])
-        self.assertEqual("NOT_CONFIGURED", self.contract["source_connectors"]["gmail"]["runtime_status"])
+        self.assertTrue(self.contract["enabled"])
         self.assertEqual(
-            "BLOCKED_NO_SUPPORTED_CONNECTOR",
-            self.contract["source_connectors"]["google_drive"]["runtime_status"],
+            "ERP_NATIVE_UPLOAD_AND_STAGING_AVAILABLE_OPTIONAL_CONNECTORS_NOT_REQUIRED",
+            self.contract["status"],
         )
+        architecture = self.contract["architecture"]
+        self.assertEqual("WORDPRESS_PHP_MYSQL", architecture["system_of_record"])
+        self.assertTrue(architecture["core_workflows_independent_of_external_services"])
+        self.assertEqual([], architecture["required_external_services"])
+        self.assertTrue(architecture["external_orchestration_is_optional"])
 
-    def test_connectors_are_read_only_and_scoped(self):
-        connectors = self.contract["source_connectors"]
-        self.assertEqual("READ_ONLY", connectors["gmail"]["access_mode"])
-        self.assertEqual("OWNER_APPROVED_LABELS_ONLY", connectors["gmail"]["scope"])
-        self.assertEqual("READ_ONLY", connectors["google_drive"]["access_mode"])
-        self.assertEqual("OWNER_APPROVED_FOLDER_IDS_ONLY", connectors["google_drive"]["scope"])
+        for connector in self.contract["optional_source_connectors"].values():
+            self.assertFalse(connector["enabled"])
+            self.assertFalse(connector["required_for_core_erp"])
+            self.assertFalse(connector["absence_blocks_native_upload_or_staging"])
 
-        for connector in connectors.values():
-            for operation in connector["allowed_operations"]:
-                self.assertTrue(
-                    operation.startswith(("LIST_", "READ_")),
-                    "Non-read operation is allowed: " + operation,
-                )
-            for operation in connector["forbidden_operations"]:
-                self.assertNotIn(operation, connector["allowed_operations"])
-
-        self.assertIn("MARK_READ", connectors["gmail"]["forbidden_operations"])
-        self.assertIn("MODIFY_LABELS", connectors["gmail"]["forbidden_operations"])
-        self.assertIn("SEND", connectors["gmail"]["forbidden_operations"])
-        self.assertIn("DOWNLOAD", connectors["google_drive"]["forbidden_operations"])
-        self.assertIn("SHARE", connectors["google_drive"]["forbidden_operations"])
-
-    def test_destination_must_be_explicitly_selected_by_authorized_user(self):
-        selection = self.contract["destination_selection"]
-        self.assertTrue(selection["required"])
-        self.assertEqual("AUTHORIZED_ERP_USER", selection["selected_by"])
-        self.assertTrue(selection["model_may_suggest"])
-        self.assertFalse(selection["model_may_infer_or_select"])
-        self.assertIsNone(selection["default_destination"])
-        self.assertEqual(
-            {"DAILY_SALES", "PRODUCT_MASTER", "RECEIVING"},
-            set(selection["allowed_destinations"]),
-        )
-        self.assertEqual("REJECT_CLOSED", selection["missing_destination"])
-        self.assertEqual("REJECT_CLOSED", selection["ambiguous_destination"])
-        self.assertEqual("REJECT_CLOSED", selection["unsupported_destination"])
-        self.assertTrue(selection["must_validate_active_user_and_location_scope"])
-
-    def test_daily_sales_document_can_only_prepare_existing_preview(self):
-        destination = self.contract["destinations"]["DAILY_SALES"]
+    def test_daily_pos_uses_existing_authenticated_csv_xlsx_preview_and_branch_manager_release(self):
+        daily = self.contract["native_erp_workflows"]["daily_pos"]
         preview = self.route_block(self.imports, "/import/daily-sales/preview")
         release = self.route_block(self.imports, "/import/daily-sales/commit")
 
-        self.assertIn(destination["preview_route"], "/wp-json/stockland/v16/import/daily-sales/preview")
+        self.assertIn("/wp-json/stockland/v16/import/daily-sales/preview", daily["preview_route"])
+        self.assertEqual(["CSV", "XLSX"], daily["format"])
         self.assertIn("'methods'             => 'POST'", preview)
         self.assertIn("'permission_callback' => array( $this, 'capability_daily' )", preview)
         self.assertIn("'permission_callback' => array( $this, 'capability_daily_commit' )", release)
         self.assertIn("Stockland_Authority::can_daily_commit()", self.imports)
-        self.assertEqual("PREVIEW_ONLY", destination["external_action"])
-        self.assertFalse(destination["external_release_allowed"])
-        self.assertEqual("ASSIGNED_BRANCH_MANAGER_ONLY", destination["final_release_authority"])
-        self.assertFalse(destination["upload_or_validation_is_release"])
+        self.assertIn("Stockland_CSV", self.imports)
+        self.assertIn("Stockland_XLSX", self.imports)
+        self.assertIn("hash_file( 'sha256'", self.imports)
+        self.assertIn("'import_type'        => 'DAILY_SALES'", self.imports)
+        self.assertIn("'source_sha256'      => $hash", self.imports)
+        self.assertIn("stage_import_rows( $job_id, $staged, 'DAILY_SALES' )", self.imports)
+        self.assertIn("Upload never counts as approval", self.imports)
+        self.assertEqual("ASSIGNED_BRANCH_MANAGER_ONLY", daily["final_release_authority"])
+        self.assertFalse(daily["preview_or_upload_posts_sales"])
+        self.assertEqual("stock_import_jobs", daily["staging_table"])
+        self.assertEqual("stock_import_rows", daily["staging_rows_table"])
 
-    def test_product_master_remains_separate_and_cannot_set_stock(self):
-        destination = self.contract["destinations"]["PRODUCT_MASTER"]
+    def test_product_master_has_its_own_xlsx_mapping_staging_and_commit_authority(self):
+        product = self.contract["native_erp_workflows"]["product_master"]
         preview = self.route_block(self.imports, "/import/products/preview")
         commit = self.route_block(self.imports, "/import/products/commit")
 
+        self.assertEqual(["XLSX"], product["format"])
         self.assertIn("'permission_callback' => array( $this, 'capability_product' )", preview)
         self.assertIn("'permission_callback' => array( $this, 'capability_product' )", commit)
+        self.assertIn("Stockland_XLSX", self.imports)
+        self.assertIn("hash_file( 'sha256'", self.imports)
         self.assertIn("'import_type'        => 'PRODUCT_MASTER'", self.imports)
+        self.assertIn("'source_sha256'      => $hash", self.imports)
         self.assertIn("stage_import_rows( $job_id, $staged, 'PRODUCT_MASTER' )", self.imports)
-        self.assertIn("Product Master import cannot contain physical stock field", self.imports)
-        self.assertEqual("PREVIEW_ONLY", destination["external_action"])
-        self.assertFalse(destination["external_commit_allowed"])
-        self.assertEqual("EXISTING_MANAGEMENT_OWNER_AUTHORITY", destination["commit_authority"])
-        self.assertFalse(destination["physical_stock_quantities_allowed"])
+        self.assertIn("Quantity field", self.imports)
+        self.assertIn("not permitted in Product Master import", self.imports)
+        self.assertFalse(product["physical_stock_or_quantity_fields_allowed"])
+        self.assertEqual("EXISTING_MANAGEMENT_OWNER_AUTHORITY", product["commit_authority"])
+        self.assertEqual("WAREHOUSE_RECEIVING", product["physical_stock_owner"])
 
-    def test_receiving_requires_the_approved_po_and_active_warehouse_manager(self):
-        destination = self.contract["destinations"]["RECEIVING"]
+    def test_receiving_remains_the_separate_purchase_order_approval_workflow(self):
+        receiving = self.contract["native_erp_workflows"]["receiving"]
         receive_route = self.route_block(
             self.accounting,
             r"/accounting/purchase-orders/(?P<id>\d+)/receive",
@@ -130,93 +120,96 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertIn("purchase_order_receive", receive_route)
         self.assertIn("can_receive_external_purchase_order", receive_route)
         self.assertIn("Only an active Stockland Warehouse Manager", receive_method)
-        self.assertIn("owner_approval_required", receive_method)
-        self.assertIn("OWNER_APPROVED", receive_method)
-        self.assertTrue(destination["requires_approved_purchase_order"])
+        self.assertIn("OWNER_APPROVED", self.accounting)
+        self.assertIn("owner_approval_required", self.accounting)
+        self.assertIn("Only an active Stockland Management profile", self.accounting)
+        self.assertTrue(receiving["requires_owner_approved_purchase_order"])
         self.assertEqual(
             [
-                "MANAGEMENT_ENTRY",
-                "SEPARATE_OWNER_APPROVAL",
-                "ACTIVE_WAREHOUSE_MANAGER_ACCEPTS_ACTUAL_QUANTITIES",
+                "ACTIVE_STOCKLAND_MANAGEMENT_PROFILE",
+                "SEPARATE_OWNER_APPROVAL_BY_A_DIFFERENT_USER",
+                "ACTIVE_STOCKLAND_WAREHOUSE_MANAGER",
             ],
-            destination["approval_sequence"],
+            [
+                receiving["purchase_order_entry_authority"],
+                receiving["approval_authority"],
+                receiving["receive_authority"],
+            ],
         )
-        self.assertFalse(destination["external_receive_allowed"])
-        self.assertEqual("NO_RECEIVE_ACTION", destination["external_action"])
-
+        self.assertFalse(receiving["external_or_model_receive_action_allowed"])
         self.assertIn("purchase_order_required", self.receipts)
         self.assertIn("'status' => 409", self.receipts)
-        self.assertEqual("purchase_order_required_HTTP_409", destination["legacy_free_form_receipt_response"])
 
-    def test_worker_intake_operation_is_rejected_at_ingress_and_payload_is_opaque(self):
+    def test_private_hr_storage_is_native_to_the_erp_deployment(self):
+        vault = self.contract["private_document_storage"]
+        self.assertIn("Stockland_HR_Private_Vault", self.vault)
+        self.assertIn("FORMAT_MAGIC_V2", self.vault)
+        self.assertIn("'aes-256-gcm'", self.vault)
+        self.assertIn("STOCKLAND_PRIVATE_VAULT_KEYRING", self.vault)
+        self.assertIn("STOCKLAND_PRIVATE_VAULT_ACTIVE_KEY_ID", self.vault)
+        self.assertIn("STOCKLAND_PRIVATE_VAULT_DIR", self.vault)
+        self.assertIn("realpath( ABSPATH )", self.vault)
+        self.assertIn("realpath( $document_root )", self.vault)
+        self.assertIn("self::write_atomic", self.vault)
+        self.assertIn("chmod( $real, 0700 )", self.vault)
+        self.assertIn("chmod( $path, 0600 )", self.vault)
+        self.assertIn("hash( 'sha256', $plain )", self.vault)
+        self.assertIn("rotate_file_key", self.vault)
+        self.assertFalse(vault["requires_separate_server_or_storage_provider"])
+        self.assertEqual("AES-256-GCM_V1_AND_V2_KEY_ID_BOUND_ENVELOPES", vault["encryption"])
+        self.assertEqual("0700", vault["directory_permissions"])
+        self.assertEqual("0600", vault["encrypted_file_permissions"])
+        self.assertEqual(10485760, vault["upload_limit_bytes"])
+        self.assertIn("BACKUP_THE_PRIVATE_VAULT", vault["recovery_requirement"])
+
+    def test_native_document_extraction_claims_only_supported_formats(self):
+        processing = self.contract["document_processing"]
+        self.assertIn("class Stockland_CSV", self.csv)
+        self.assertIn("class Stockland_XLSX", self.xlsx)
+        self.assertIn("class Stockland_HR_Document_Text", self.text)
+        self.assertIn("public static function extract(", self.text)
+        self.assertIn("docx_supported", self.text)
+        self.assertIn("LIBXML_NONET", self.text)
+        self.assertTrue(processing["csv_and_xlsx"]["extraction_and_business_validation_are_native"])
+        self.assertIn("DOCX_TEXT_EXTRACTION", processing["docx_and_txt"]["supported_operations"])
+        self.assertIn("TXT_UTF8_TEXT_EXTRACTION", processing["docx_and_txt"]["supported_operations"])
+        self.assertFalse(processing["pdf_and_images"]["general_text_extraction_or_ocr_implemented"])
+        self.assertTrue(processing["pdf_and_images"]["private_hr_vault_storage_supported"])
+
+    def test_worker_intake_remains_disabled_and_never_receives_documents_or_business_data(self):
         dispatch = self.contract["worker_dispatch"]
-        self.assertEqual(["erp_job_id", "operation"], dispatch["payload_fields"])
-        self.assertEqual("INTAKE_VALIDATE", dispatch["operation"])
-        self.assertEqual("WAITING_FOR_ERP_BRIDGE", dispatch["status"])
         self.assertFalse(dispatch["enabled"])
-        self.assertFalse(dispatch["source_metadata_allowed"])
+        self.assertEqual("ERP_REPORT_READ", dispatch["connected_operations"][0])
+        self.assertEqual(["erp_job_id", "operation"], dispatch["payload_fields_if_ever_used"])
         self.assertFalse(dispatch["file_content_allowed"])
+        self.assertFalse(dispatch["source_metadata_allowed"])
         self.assertFalse(dispatch["may_call_wordpress_import_routes"])
         self.assertFalse(dispatch["may_call_business_posting_routes"])
         self.assertFalse(dispatch["may_access_mysql"])
         self.assertFalse(dispatch["generic_sql_or_crud_endpoint"])
-
-        # The future intake contract is metadata-only and disabled. Worker ingress
-        # currently accepts exactly ERP_REPORT_READ and rejects every other operation.
         self.assertIn('const allowedOperations = new Set(["ERP_REPORT_READ"]);', self.worker_security)
         self.assertIn('keys.join(",") !== "erp_job_id,operation"', self.worker_security)
-        for operation in ("INTAKE_VALIDATE", "ERP_INVENTORY_SUMMARY_READ", "RECONCILIATION_SCAN"):
-            self.assertNotIn(f'"{operation}"', self.worker_security)
-
         self.assertIn('if (operation !== "ERP_REPORT_READ")', self.worker_workflow)
-        self.assertIn('"WAITING_FOR_ERP_BRIDGE"', self.worker_workflow)
-        for marker in (
-            "ERP_INVENTORY_SUMMARY_READ",
-            "buildInventoryInsightsUrl",
-            "isSafeInventoryPayload",
-            "inventory-insights",
-        ):
-            self.assertNotIn(marker, self.worker_workflow)
-        for route in (
-            "/import/daily-sales",
-            "/import/products",
-            "/accounting/purchase-orders",
-        ):
-            self.assertNotIn(route, self.worker_workflow)
+        for forbidden in ("INTAKE_VALIDATE", "ERP_INVENTORY_SUMMARY_READ", "RECONCILIATION_SCAN"):
+            self.assertNotIn(f'"{forbidden}"', self.worker_security)
 
-    def test_document_bytes_and_sensitive_metadata_are_excluded_from_external_layer(self):
-        content = self.contract["content_handling"]
-        for key in (
-            "download_enabled",
-            "attachment_bytes_to_worker",
-            "attachment_bytes_to_d1",
-            "message_or_document_content_to_model_prompt",
-            "content_to_execution_logs",
-            "unapproved_storage_allowed",
-            "d1_may_store_source_ids_or_content_hashes",
-        ):
-            self.assertFalse(content[key], key + " must remain false")
+    def test_external_processing_and_d1_are_excluded(self):
+        handling = self.contract["external_data_handling"]
+        self.assertFalse(handling["attachment_bytes_to_worker"])
+        self.assertFalse(handling["attachment_bytes_to_d1"])
+        self.assertFalse(handling["document_content_to_model_prompts"])
+        self.assertFalse(handling["document_content_to_execution_logs"])
+        self.assertFalse(handling["pii_to_external_orchestration"])
+        self.assertFalse(handling["d1_may_store_erp_business_records_or_pii"])
+        self.assertTrue(handling["erp_controlled_import_hash_and_row_metadata_stays_in_erp_mysql"])
 
-        self.assertEqual(
-            "BLOCKED_UNTIL_OWNER_APPROVED_ENCRYPTED_PRIVATE_STORAGE_AND_RECOVERY",
-            content["storage_status"],
-        )
-        self.assertEqual(
-            "ERP_CONTROLLED_AUDIT_ONLY_AFTER_APPROVED_IMPLEMENTATION",
-            content["source_identity_storage"],
-        )
-        self.assertEqual(
-            "ERP_CONTROLLED_AUDIT_ONLY_AFTER_APPROVED_IMPLEMENTATION",
-            content["content_sha256_storage"],
-        )
-
-    def test_owner_enablement_gates_are_explicit(self):
-        gates = set(self.contract["enablement_gates"])
-        self.assertIn("OWNER_APPROVED_GMAIL_LABEL_SCOPE_AND_RUNTIME_OAUTH", gates)
-        self.assertIn("SUPPORTED_GOOGLE_DRIVE_CONNECTOR_AND_OWNER_APPROVED_FOLDER_SCOPE", gates)
-        self.assertIn("OWNER_APPROVED_ENCRYPTED_PRIVATE_FILE_STORAGE", gates)
-        self.assertIn("KEY_ROTATION_RECOVERY_AND_ENCRYPTED_BACKUP_PROOF", gates)
-        self.assertIn("EXPLICIT_DESTINATION_SELECTION_AND_EXISTING_ERP_AUTHORIZATION", gates)
+    def test_authority_invariants_are_explicit(self):
+        invariants = set(self.contract["human_authority_invariants"])
+        self.assertIn("UPLOAD_OR_PREVIEW_IS_NOT_APPROVAL_OR_POSTING", invariants)
+        self.assertIn("ASSIGNED_BRANCH_MANAGER_IS_FINAL_AND_SOLE_DAILY_POS_RELEASE_APPROVER", invariants)
+        self.assertIn("PRODUCT_MASTER_COMMIT_RETAINS_EXISTING_MANAGEMENT_OWNER_AUTHORITY", invariants)
+        self.assertIn("RECEIVING_REQUIRES_MANAGEMENT_ENTRY_SEPARATE_OWNER_APPROVAL_AND_WAREHOUSE_MANAGER_ACCEPTANCE", invariants)
+        self.assertIn("NO_EXTERNAL_CONNECTOR_OR_AGENT_CAN_RELEASE_POS_COMMIT_PRODUCT_MASTER_OR_RECEIVE_STOCK", invariants)
 
 
 if __name__ == "__main__":

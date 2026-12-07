@@ -74,21 +74,34 @@ WordPress Application Passwords are a WordPress core feature (introduced in Word
 No Application Password, HMAC secret, D1 database, Workflow resource or Worker deployment is created by this source project. The Owner must verify the real hosting path before provisioning any credentials.
 
 
-## Connector-gated document intake — contract only, disabled
+## ERP-native document intake and validation — no external dependency
 
-The machine-readable contract is `contracts/document-intake.v1.json`. It is a specification and regression guard, **not an active connector, downloader, importer or posting workflow**.
+The primary document and import paths are built into the existing Stockland ERP 16.2.18 WordPress/PHP application. Authenticated ERP users upload files directly through the existing in-app import screens and REST routes. Gmail, Google Drive, Cloudflare Worker/Workflows, and third-party document services are **not required** to operate any core ERP document or import workflow. An external source connector may be added later as an optional convenience, but it must feed the same ERP-native path and must not become the system of record.
 
-- Gmail runtime OAuth and Owner-approved label scope are not configured. The available ChatGPT Gmail connector has not been used to read a mailbox for this project.
-- No supported Google Drive connector is available in the current connected tool inventory. No Drive file or metadata has been read.
-- Both sources are read-only by contract. Mark-read, label mutation, move, delete, send, reply, forward, create, update, trash and share operations are forbidden.
-- An authorized ERP user must explicitly select exactly one destination: `DAILY_SALES`, `PRODUCT_MASTER` or `RECEIVING`. The model may suggest but may not infer or select a destination; missing, ambiguous or unsupported destinations fail closed.
-- Daily POS may only prepare the existing preview route. The assigned Branch Manager remains the final and sole release approver.
-- Product Master may only prepare its existing preview route. Existing Management/Owner commit authority remains; Product Master cannot set physical stock.
-- Receiving remains Management entry → separate Owner approval → active Warehouse Manager acceptance against an approved Central Warehouse PO. The document-intake layer cannot call the receive route; free-form legacy receipt creation/completion remains rejected.
-- Attachment bytes, message bodies, source identifiers and document content are not sent to the Worker, D1, execution logs or model prompts. File download stays disabled until an Owner-approved encrypted/private storage path, key rotation, recovery and encrypted-backup controls exist. Any later source identity and SHA-256 audit record belongs in the ERP-controlled audit store, not D1.
-- Worker ingress rejects `INTAKE_VALIDATE` and `RECONCILIATION_SCAN`; the dispatch body remains only `erp_job_id` and `operation`. No generic SQL/CRUD route, direct MySQL access or business posting capability is introduced.
+### Existing native business paths
 
-Enablement requires an approved Gmail runtime connector and label scope, a supported Drive connector and folder scope, approved encrypted private storage/recovery, explicit destination selection, ERP profile/location authorization, an ERP-controlled source audit record, and separate exact-head tests. Until those gates exist, document intake remains disabled; the only connected Worker operation is `ERP_REPORT_READ`.
+- **Daily POS:** POST `/wp-json/stockland/v16/import/daily-sales/preview` accepts CSV and XLSX using `Stockland_CSV` / `Stockland_XLSX`. Existing code checks upload validity, headers/mappings, rows, branch and business date, totals and SHA-256 idempotency, then stores the import job and normalized rows in the ERP's `stock_import_jobs` / `stock_import_rows` tables. Preview is not posting. The separate commit route remains restricted to the assigned Branch Manager, who is the final and sole Daily POS release approver.
+- **Product Master:** POST `/wp-json/stockland/v16/import/products/preview` accepts XLSX through the existing Product Master parser, mapping, identity/duplicate/business validation and SHA-256 idempotency. It stages `PRODUCT_MASTER` jobs/rows separately. Physical stock and quantity fields are rejected; those quantities belong to warehouse receiving. Existing Management/Owner commit authority is unchanged.
+- **Receiving:** this is not a third generic spreadsheet import. It remains the ERP's Central Warehouse purchase-order process: Management entry, separate Owner approval by a different user, then an active Warehouse Manager accepts actual quantities through the existing approved-PO receive route. Direct free-form receipt creation/completion continues to return HTTP 409 `purchase_order_required`.
+
+The POS/Product Master upload files are parsed from the request's PHP temporary upload file. The ERP retains the source filename/hash and normalized staged rows in its own MySQL tables; the import process does not claim to archive the original uploaded spreadsheet bytes.
+
+### Native private documents and extraction
+
+The existing `Stockland_HR_Private_Vault` is part of the same ERP plugin and runs on the selected ERP host. It does not require a separate storage service. It encrypts private HR document objects with AES-256-GCM (versioned envelopes/key IDs), verifies MIME and size, writes ciphertext atomically, enforces an absolute private directory outside the public web root, and uses owner-only directory/file permissions. Protected keyring configuration remains outside plugin source/database; keep the keyring and private vault backup recoverable together before rotation or restore. This is specifically the private HR document vault, not an archive for POS/Product Master source files.
+
+Extraction claims are deliberately format-specific:
+- CSV/XLSX: the existing Stockland parsers are used by the two business import workflows for field mapping, row validation and staging.
+- DOCX/TXT: the existing `Stockland_HR_Document_Text` extracts text for controlled in-ERP editing/rebuild, using safe XML parsing for DOCX.
+- PDF and common image formats may be stored in the private HR vault, but a general PDF/OCR/image-text extraction pipeline is not claimed by this source tree.
+
+### Optional external source connectors
+
+Gmail and Google Drive integrations are currently disabled/not configured. Their absence does not block native upload, validation, staging, private HR document storage or existing receiving approval. Any future optional connector must be read-only at the source, explicitly selected/authorized by an ERP user, and pass its output into the existing destination-specific ERP validation flow. It must not choose a business destination autonomously, skip existing authorization, or perform commit/release/receive operations.
+
+### External Worker boundary
+
+The Worker/Workflow adapter is optional, source-only and undeployed. Its only connected operation remains `ERP_REPORT_READ`. It does not receive document bytes, PII, import source identifiers/hashes, sales/stock/money/journal/payroll/payment records, or normalized business rows. D1 remains limited to opaque execution metadata and non-sensitive summaries. `INTAKE_VALIDATE` stays disabled at the external bridge; this does not disable the ERP-native upload and staging routes described above. No generic SQL/CRUD endpoint or Worker-to-MySQL access is introduced.
 
 
 ## Included in the integrated Stockland ERP 16.2.18 installer
