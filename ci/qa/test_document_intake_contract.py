@@ -16,6 +16,9 @@ CSV_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-
 XLSX_SOURCE = ROOT / "src" / "stockland-erp-app" / "includes" / "class-stockland-xlsx.php"
 WORKER_SECURITY = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "security.js"
 WORKER_WORKFLOW = ROOT / "infra" / "stockland-intelligent-layer" / "src" / "workflow.js"
+BACKUP_RESTORE_SOURCE = ROOT / "scripts" / "release" / "backup_restore_check.sh"
+VAULT_RECOVERY_SOURCE = ROOT / "ci" / "qa" / "private_vault_backup_restore.php"
+MASTER_WORKFLOW_SOURCE = ROOT / ".github" / "workflows" / "master-installer-wordpress-verify.yml"
 
 
 class DocumentIntakeContractTests(unittest.TestCase):
@@ -31,6 +34,9 @@ class DocumentIntakeContractTests(unittest.TestCase):
         cls.xlsx = XLSX_SOURCE.read_text(encoding="utf-8")
         cls.worker_security = WORKER_SECURITY.read_text(encoding="utf-8")
         cls.worker_workflow = WORKER_WORKFLOW.read_text(encoding="utf-8")
+        cls.backup_restore = BACKUP_RESTORE_SOURCE.read_text(encoding="utf-8")
+        cls.vault_recovery = VAULT_RECOVERY_SOURCE.read_text(encoding="utf-8")
+        cls.master_workflow = MASTER_WORKFLOW_SOURCE.read_text(encoding="utf-8")
 
     @staticmethod
     def route_block(source, path):
@@ -210,6 +216,35 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertIn("PRODUCT_MASTER_COMMIT_RETAINS_EXISTING_MANAGEMENT_OWNER_AUTHORITY", invariants)
         self.assertIn("RECEIVING_REQUIRES_MANAGEMENT_ENTRY_SEPARATE_OWNER_APPROVAL_AND_WAREHOUSE_MANAGER_ACCEPTANCE", invariants)
         self.assertIn("NO_EXTERNAL_CONNECTOR_OR_AGENT_CAN_RELEASE_POS_COMMIT_PRODUCT_MASTER_OR_RECEIVE_STOCK", invariants)
+
+    def test_private_hr_vault_ciphertext_and_separate_key_backup_are_restorable(self):
+        vault = self.contract["private_document_storage"]
+        self.assertIn("BACKUP_ENCRYPTED_VAULT_CIPHERTEXT", vault["recovery_verification"])
+        self.assertIn("SEPARATE_PROTECTED_RECOVERABLE_BACKUP", vault["keyring_backup_policy"])
+        self.assertIn("STOCKLAND_PRIVATE_VAULT_DIR", self.backup_restore)
+        self.assertIn("STOCKLAND_QA_VAULT_KEY_BACKUP", self.backup_restore)
+        self.assertIn("RUNNER_TEMP", self.backup_restore)
+        self.assertIn("tar -czf", self.backup_restore)
+        self.assertIn("tar -xzf", self.backup_restore)
+        self.assertIn("wp_site config delete STOCKLAND_PRIVATE_VAULT_KEY", self.backup_restore)
+        self.assertIn("STOCKLAND_QA_VAULT_MODE=expect-missing-key", self.backup_restore)
+        self.assertIn("STOCKLAND_QA_VAULT_MODE=verify", self.backup_restore)
+        self.assertIn("PRIVATE HR VAULT BACKUP/RESTORE RESULT: PASS", self.backup_restore)
+
+        self.assertIn("Stockland_HR_Private_Vault::store_content", self.vault_recovery)
+        self.assertIn("Stockland_HR_Private_Vault::resolve", self.vault_recovery)
+        self.assertIn("Stockland_HR_Private_Vault::delete", self.vault_recovery)
+        self.assertIn("hr_private_vault_key_missing", self.vault_recovery)
+        self.assertIn("AES-256-GCM-v2", self.vault_recovery)
+        self.assertIn("Synthetic data only", self.vault_recovery)
+        self.assertIn("sha256", self.vault_recovery)
+        self.assertNotIn("STOCKLAND_AGENT_BRIDGE_SECRET", self.vault_recovery)
+        self.assertNotIn("google_drive", self.vault_recovery.lower())
+        self.assertNotIn("gmail", self.vault_recovery.lower())
+
+        self.assertIn("Configure disposable private HR vault and isolated recovery key", self.master_workflow)
+        self.assertIn("private_vault_backup_restore.php", self.backup_restore)
+        self.assertIn("stockland-private-vault-keyring-qa.txt", self.master_workflow)
 
 
 if __name__ == "__main__":

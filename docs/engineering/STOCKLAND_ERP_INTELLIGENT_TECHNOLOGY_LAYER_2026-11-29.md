@@ -1013,3 +1013,33 @@ This target corrects the machine-readable contract, its regression tests, this r
 
 Expected checks: JSON parse; Python document-intake contract tests; PHP static route/source contracts; Intelligent Layer; disposable WordPress bridge E2E; PHP 8.3/8.4 security/runtime; fail-closed security; and master-installer disposable verification on the exact new commit. Historical optional artifact-build skip is not a failure and does not replace the immutable Owner reference.
 
+
+
+## Execution target — native private HR vault backup and recovery (7 December 2026)
+
+### Baseline and exact previous verification
+- Starting work-branch HEAD: b95f02b123fa74dbb8cc636acbc7e01c09a1586a.
+- Completed ERP-native intake correction: https://github.com/aistockland-web/Erp-version-16.1.89/commit/b95f02b123fa74dbb8cc636acbc7e01c09a1586a
+- Exact-head Intelligent Layer workflow 47893860456: 2/2 PASS.
+- Exact-head disposable WordPress bridge E2E 47893860267: 4/4 PASS (MariaDB 10.11 and MySQL 8.0 × PHP 8.3 and 8.4).
+- Exact-head PHP runtime/security 47893860332: 2/2 PASS.
+- Exact-head fail-closed security 47893860411: 2/2 PASS.
+- Exact-head master-installer disposable verification 47893860304: 6/6 PASS. Optional maintenance-installer artifact job 146894164500 was SKIPPED; no new maintenance artifact was produced. The protected Owner installer remains immutable.
+- PR #164 remains OPEN / Draft / unmerged.
+
+### Gap reproduced by source inspection
+The existing scripts/release/backup_restore_check.sh exports and restores the MySQL database and compares every table checksum/row count, but it did not back up files stored by Stockland_HR_Private_Vault outside the public web root. A database backup alone therefore could not establish private-vault recovery. The native vault already supports AES-256-GCM V2, keyring IDs, SHA-256 verification and explicit key rotation; this target adds missing end-to-end recovery evidence.
+
+### Implementation
+- Add a disposable WP-CLI recovery test using one synthetic TXT fixture; create and verify it through the actual native Stockland_HR_Private_Vault::store_content() and ::resolve() APIs.
+- Extend the existing database backup/restore drill to separately archive the encrypted same-host private-vault directory. The key backup is held separately in a mode-0600 disposable file and is never bundled into the ciphertext archive or uploaded as an Actions artifact.
+- Deliberately remove the synthetic key from the disposable WordPress configuration and assert the vault refuses decryption with hr_private_vault_key_missing; then restore the separately held test key and encrypted archive, decrypt the restored fixture, verify the approved SHA-256 and remove the synthetic QA object.
+- Add an exact-head contract regression and wire the same-host test into the existing master-installer disposable CI workflow. No external storage server, Gmail, Drive, Cloudflare resource, generic service or model call is introduced.
+
+### Changed paths
+ci/qa/private_vault_backup_restore.php, scripts/release/backup_restore_check.sh, ci/qa/test_document_intake_contract.py, infra/stockland-intelligent-layer/contracts/document-intake.v1.json, infra/stockland-intelligent-layer/README.md, .github/workflows/master-installer-wordpress-verify.yml, and this execution plan.
+
+No ERP runtime PHP/JS, business routes, database schema, approval roles, product version or protected installer bytes are changed. Only disposable synthetic files and a synthetic transient test key are used by CI.
+
+### Acceptance
+Exact-head Python contract suite; PHP syntax; Bash syntax and DB backup guard tests; JSON parse; Intelligent Layer, WordPress bridge E2E, PHP 8.3/8.4 security/runtime, fail-closed security, and master-installer disposable verification. The master backup step must prove database restore and encrypted private-vault/key restore separately. Optional installer artifact generation remains skipped/disabled for this target.

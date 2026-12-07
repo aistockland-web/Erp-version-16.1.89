@@ -129,6 +129,8 @@ jobs:
           set -euo pipefail
           find src/stockland-erp-app -name '*.php' -print0 | xargs -0 -n1 php -l
           find scripts/release -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l ci/qa/private_vault_backup_restore.php
+          python3 -m unittest ci/qa/test_document_intake_contract.py
           php scripts/release/tests/management_intelligence_contract.php
           bash -n scripts/release/verify_master_installer.sh scripts/release/backup_restore_check.sh scripts/release/e2e/run_all.sh scripts/release/tests/backup_restore_guard_test.sh
           bash scripts/release/tests/backup_restore_guard_test.sh
@@ -376,6 +378,11 @@ jobs:
             /tmp/upgrade-e2e/before.json
             /tmp/upgrade-e2e/after.json
             /tmp/backup-drill.log
+            /tmp/backup-drill/private-hr-vault.tar.gz
+            /tmp/backup-drill/private-hr-vault.tar.gz.sha256
+            /tmp/backup-drill/private-vault-files.before.sha256
+            /tmp/backup-drill/private-vault-files.after.sha256
+            /tmp/backup-drill/private-vault-fixture.json
             /tmp/ui-smoke.log
             /tmp/admin-launcher-smoke.log
             /tmp/stockland-ui-smoke/*.png

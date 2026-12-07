@@ -136,7 +136,10 @@
     "plaintext_sha256_integrity_check": true,
     "key_rotation_and_legacy_encryption_cli": true,
     "recovery_requirement": "BACKUP_THE_PRIVATE_VAULT_AND_THE_CORRESPONDING_PROTECTED_KEYRING; RESTORE_BOTH_TO_THE_SAME_ERP_HOST_BEFORE_ACCESS_OR_KEY_ROTATION",
-    "missing_key_or_unsafe_path_behavior": "FAIL_CLOSED"
+    "missing_key_or_unsafe_path_behavior": "FAIL_CLOSED",
+    "recovery_verification": "BACKUP_ENCRYPTED_VAULT_CIPHERTEXT; TEST_MISSING_KEY_FAILS_CLOSED; RESTORE_MATCHING_PROTECTED_KEYRING_SEPARATELY; RESTORED_DOCUMENT_MUST_DECRYPT_AND_MATCH_APPROVED_SHA256",
+    "keyring_backup_policy": "SEPARATE_PROTECTED_RECOVERABLE_BACKUP_NOT_INCLUDED_IN_CIPHERTEXT_ARCHIVE",
+    "database_backup_scope": "MYSQL_BACKUP_DOES_NOT_INCLUDE_PRIVATE_VAULT_FILES_OUTSIDE_THE_DATABASE; BACK_UP_AND_RESTORE_THE_ENCRYPTED_VAULT_DIRECTORY_SEPARATELY"
   },
   "optional_source_connectors": {
     "gmail": {
