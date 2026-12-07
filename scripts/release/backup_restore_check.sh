@@ -170,6 +170,9 @@ if [[ -n "$QA_VAULT_ROOT" || -n "$QA_KEY_BACKUP" ]]; then
   }
   QA_VAULT_CLEANUP=1
   QA_KEY_CLEANUP=1
+  # Set the exact disposable cleanup target before invoking WordPress: partial fixture
+  # creation must not leave an orphaned private directory when WP-CLI exits early.
+  QA_VAULT_REAL="$EXPECTED_QA_VAULT"
   WP_PATH_REAL="$(realpath -e "$WP_PATH")"
   case "$EXPECTED_QA_VAULT/" in
     "$WP_PATH_REAL/"*) echo "Refusing: the private vault must be outside the WordPress web root."; exit 2 ;;

@@ -230,6 +230,10 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertIn("STOCKLAND_QA_VAULT_MODE=expect-missing-key", self.backup_restore)
         self.assertIn("STOCKLAND_QA_VAULT_MODE=verify", self.backup_restore)
         self.assertIn("PRIVATE HR VAULT BACKUP/RESTORE RESULT: PASS", self.backup_restore)
+        cleanup_target = self.backup_restore.index('QA_VAULT_REAL="$EXPECTED_QA_VAULT"')
+        fixture_create = self.backup_restore.index("STOCKLAND_QA_VAULT_MODE=create")
+        self.assertLess(cleanup_target, fixture_create)
+        self.assertIn("partial fixture", self.backup_restore.lower())
 
         self.assertIn("Stockland_HR_Private_Vault::store_content", self.vault_recovery)
         self.assertIn("Stockland_HR_Private_Vault::resolve", self.vault_recovery)
@@ -243,8 +247,16 @@ class DocumentIntakeContractTests(unittest.TestCase):
         self.assertNotIn("gmail", self.vault_recovery.lower())
 
         self.assertIn("Configure disposable private HR vault and isolated recovery key", self.master_workflow)
+        self.assertIn("STOCKLAND_PRIVATE_VAULT_DIR: ${{ runner.temp }}/stockland-private-vault-qa", self.master_workflow)
+        self.assertIn("STOCKLAND_QA_VAULT_KEY_BACKUP: ${{ runner.temp }}/stockland-private-vault-keyring-qa.txt", self.master_workflow)
+        self.assertIn('grep -q "PRIVATE HR VAULT BACKUP/RESTORE RESULT: PASS"', self.master_workflow)
         self.assertIn("private_vault_backup_restore.php", self.backup_restore)
         self.assertIn("stockland-private-vault-keyring-qa.txt", self.master_workflow)
+        evidence_start = self.master_workflow.index("- name: Upload evidence")
+        evidence_end = self.master_workflow.index("folder-agent-contract:", evidence_start)
+        evidence_step = self.master_workflow[evidence_start:evidence_end]
+        self.assertIn("private-hr-vault.tar.gz", evidence_step)
+        self.assertNotIn("private-vault-keyring-qa.txt", evidence_step)
 
 
 if __name__ == "__main__":
