@@ -333,15 +333,35 @@ jobs:
           grep -q "GL unbalanced journals: 0" /tmp/e2e.log
           grep -q "RESULT PASS" /tmp/e2e.log
 
-      - name: Backup and restore drill (dump, restore to a scratch database, checksum every table)
+      - name: Configure disposable private HR vault and isolated recovery key
+        env:
+          STOCKLAND_DISPOSABLE_SITE: "yes"
+          STOCKLAND_PRIVATE_VAULT_DIR: ${{ runner.temp }}/stockland-private-vault-qa
+          STOCKLAND_QA_VAULT_KEY_BACKUP: ${{ runner.temp }}/stockland-private-vault-keyring-qa.txt
+        run: |
+          set -euo pipefail
+          umask 077
+          test ! -e "$STOCKLAND_PRIVATE_VAULT_DIR"
+          test ! -e "$STOCKLAND_QA_VAULT_KEY_BACKUP"
+          qa_key="$(printf '%s' 'stockland-erp-16-2-18-disposable-vault-test-key' | sha256sum | awk '{print $1}')"
+          printf '%s' "$qa_key" > "$STOCKLAND_QA_VAULT_KEY_BACKUP"
+          chmod 0600 "$STOCKLAND_QA_VAULT_KEY_BACKUP"
+          wp --path=/tmp/wp --allow-root config set STOCKLAND_PRIVATE_VAULT_DIR "$STOCKLAND_PRIVATE_VAULT_DIR" --type=constant
+          wp --path=/tmp/wp --allow-root config set STOCKLAND_PRIVATE_VAULT_KEY "$qa_key" --type=constant
+          unset qa_key
+
+      - name: Backup and restore drill (ERP database plus native encrypted private HR vault)
         env:
           STOCKLAND_DISPOSABLE_SITE: "yes"
           STOCKLAND_DISPOSABLE_DB_NAME: "wp"
           STOCKLAND_DISPOSABLE_DB_HOST: "127.0.0.1"
+          STOCKLAND_PRIVATE_VAULT_DIR: ${{ runner.temp }}/stockland-private-vault-qa
+          STOCKLAND_QA_VAULT_KEY_BACKUP: ${{ runner.temp }}/stockland-private-vault-keyring-qa.txt
           MYSQL_ADMIN_ARGS: "-uroot -proot"
         run: |
           set -euo pipefail
           bash scripts/release/backup_restore_check.sh /tmp/wp /tmp/backup-drill | tee /tmp/backup-drill.log
+          grep -q "PRIVATE HR VAULT BACKUP/RESTORE RESULT: PASS" /tmp/backup-drill.log
           grep -q "RESULT: PASS" /tmp/backup-drill.log
 
       - name: Upgrade-path acceptance (16.2.13 baseline, wizard batches, in-place upgrade, gated HR migration, snapshot comparison, resilience drills)
