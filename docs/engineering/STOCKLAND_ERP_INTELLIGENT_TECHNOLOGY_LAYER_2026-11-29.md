@@ -948,3 +948,41 @@ The attempt to append this checkpoint to the existing Notion architecture page w
 - Owner reference artifact remains `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`. It was not downloaded, modified, rebuilt or replaced in this target.
 - No production ERP/database access or mutation, synthetic live transaction, PII/private HR data transfer, external model spend, Cloudflare resource/secret/deployment, merge, formal release or production installation/deployment.
 - This is a documentation-only checkpoint; it does not claim new application functionality or a fresh CI run.
+
+
+
+## Execution checkpoint — 7 December 2026 scheduled engineering review
+
+### Refs and governing instructions
+- Re-read the 28 November 2026 directive at the top of `AGENTS.md` before this target. Product remains Stockland Ethiopia ERP 16.2.18; Codespaces are prohibited; the Owner reference installer is immutable.
+- Re-read this execution plan through its 6 December checkpoint.
+- The dedicated branch is `infra/stockland-intelligent-technology-layer-2026-11-29`; canonical delivery branch is `delivery/stockland-full-erp-completion-2026-11-11`.
+- PR #164 remains OPEN and Draft. The last documented PR snapshot records head `dc893acba8b6c2c3fa07567c14557a4ddcf68a4f`. A subsequent documentation commit `cdba2ed184c779acd751a526c90f9b337f1842fa` exists and has push-triggered Actions runs; verify the live PR head/ref again before any source-changing operation.
+- Current compare against delivery branch: 112 commits ahead / 38 behind; merge base `2fec5bae0af45180e57e93965405c117e0114710`. Current delivery base ref reported by compare: `a1ac0cbf2a91edc1708a36d5144713e179064821`. Do not rebase, bulk-sync, or merge automatically.
+
+### Exact commit Actions evidence
+Documentation-only commit: `cdba2ed184c779acd751a526c90f9b337f1842fa`.
+- [Stockland Intelligent Layer #47615368956](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/47615368956) — 2/2 jobs PASS.
+- [PHP 8.3/8.4 security and runtime #47615369031](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/47615369031) — 2/2 jobs PASS.
+- [Master-installer disposable WordPress verification #47615368963](https://github.com/aistockland-web/Erp-version-16.1.89/actions/runs/47615368963) — 6 jobs PASS across Windows branch-folder contract and disposable MySQL/MariaDB + PHP 8.3/8.4 lanes. The optional exact-head maintenance-installer artifact job was SKIPPED; no installer was built or published.
+- Exact commit-associated push query returned these three runs. No new exact-commit push runs were returned for the separate bridge E2E or fail-closed workflow. The previous recorded bridge E2E #46823314944 (4/4 PASS) and fail-closed #46823314955 (2/2 PASS) are on the earlier `dc893ac...` source head, not the `cdba2ed...` documentation commit. Do not represent them as rerun on cdba.
+- All jobs in the three current runs completed successfully; no failure logs required repair.
+
+### Document-intake review
+- Re-read `ci/qa/test_document_intake_contract.py`, `infra/stockland-intelligent-layer/contracts/document-intake.v1.json`, and the Worker runbook.
+- The contract remains `CONTRACT_ONLY_NOT_ENABLED`. Gmail runtime OAuth and approved label scope are not configured; Drive remains blocked because no supported connector/folder authorization is available.
+- No connector access, file download, private storage, intake validation, or ERP staging write was performed. No source content or PII entered Worker, D1, logs, or model prompts.
+- The three ERP destinations remain separate: Daily POS preview only (Branch Manager is final and sole release approver); Product Master preview only (existing Management/Owner commit authority); Receiving has no external receive action and preserves PO/Owner/Warehouse Manager sequence.
+- Worker dispatch remains exactly `ERP_REPORT_READ`; no intake, inventory bridge, reconciliation dispatch, generic SQL/CRUD or direct MySQL access.
+
+### Owner-only prerequisites
+- Approved Gmail runtime OAuth and exact label scope.
+- Supported Drive connector and exact Owner-approved folder scope.
+- Owner-approved encrypted private storage, key rotation/recovery and encrypted backup proof.
+- ERP-controlled source identity/digest audit and explicit destination authorization.
+- For external Worker activation only: supported hosting path for authenticated HTTPS server-to-server requests, dedicated scoped WordPress user/profile, individually assigned capability, revocable Application Password and separately provisioned secrets. No credentials or resources were provisioned.
+
+### Protected boundary and disposition
+- Owner reference artifact `14764621822`, inner SHA-256 `54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601`, remains untouched. No rebuild, replacement, download, install, or deployment.
+- No production ERP/database access or mutation, no Cloudflare resource/secret/deployment, no paid service/model spend, no merge, no formal release.
+- This checkpoint records existing evidence and owner prerequisites; it does not claim a new application feature or a fresh bridge/security run on `cdba2ed...`.
