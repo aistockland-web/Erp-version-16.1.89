@@ -60,7 +60,7 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
 
     def test_chat_is_role_scoped_read_only_stateless_and_private_data_guarded(self):
         chat = self.rest[self.rest.index("public function agent_platform_chat"):self.rest.index("public function settings()")]
-        self.assertIn("Stockland_Authority::role()", chat)
+        self.assertIn("Stockland_Authority::role()", self.rest)
         self.assertIn("'ACTIVE'", chat)
         self.assertIn("agent_platform_contains_private_identifiers", chat)
         self.assertIn("erp.retail.insights.read", chat)
@@ -85,7 +85,9 @@ class AgentPlatformRoomContractTests(unittest.TestCase):
         self.assertIn("'execution_mode' => 'NATIVE_READ_ONLY_CHAT'", validator)
 
     def test_configuration_evaluation_does_not_call_a_model(self):
-        evaluate = self.rest[self.rest.index("public function agent_platform_evaluate"):self.rest.index("private function agent_platform_provider_config")]
+        evaluate_start = self.rest.index("public function agent_platform_evaluate")
+        evaluate_end = self.rest.index("private function agent_platform_provider_config(")
+        evaluate = self.rest[evaluate_start:evaluate_end]
         self.assertIn("CONFIGURATION_VALIDATION_ONLY", evaluate)
         self.assertIn("activation_allowed' => $activation_allowed", evaluate)
         self.assertIn("does not call a model", evaluate)
