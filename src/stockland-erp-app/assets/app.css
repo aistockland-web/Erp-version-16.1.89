@@ -359,6 +359,40 @@ body.sl-mobile-menu-open{overflow:hidden!important;overscroll-behavior:none}
 .sl-mobile-panel .sl-nav button:hover{transform:none}
 .sl-mobile-panel .sl-nav-text{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 
+/* Stockland Agent: native compact launcher and responsive drawer; no inert capture controls. */
+#slAgentWidget,#slAgentWidget *{box-sizing:border-box}
+.sl-agent-widget{position:fixed;right:20px;bottom:20px;z-index:100050;font-family:var(--sl-font,Inter,"Segoe UI",system-ui,sans-serif);color:#15283f}
+.sl-agent-launcher{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 15px;border:0;border-radius:999px;background:#103454;color:#fff;font-weight:700;box-shadow:0 10px 30px rgba(8,30,55,.24);cursor:pointer}
+.sl-agent-launcher-mark{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:rgba(255,255,255,.14);font-size:15px}
+.sl-agent-launcher-arrow{font-size:16px;line-height:1;opacity:.9}
+.sl-agent-panel{position:absolute;right:0;bottom:60px;display:flex;flex-direction:column;width:min(390px,calc(100vw - 28px));max-height:min(72vh,650px);min-height:300px;overflow:hidden;border:1px solid #d7e0ea;border-radius:18px;background:#fff;box-shadow:0 18px 54px rgba(16,36,59,.22)}
+.sl-agent-panel[hidden]{display:none}
+.sl-agent-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#103454;color:#fff}
+.sl-agent-panel-head>div{display:flex;flex-direction:column;gap:3px}
+.sl-agent-panel-head b{font-size:14px}
+.sl-agent-panel-head small{font-size:11px;opacity:.8}
+.sl-agent-panel-head button{width:32px;height:32px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;cursor:pointer}
+.sl-agent-status{padding:12px 14px;border-bottom:1px solid #e8edf3;background:#f6f8fb;color:#44556a;font-size:12px;line-height:1.55}
+.sl-agent-messages{display:flex;flex:1;flex-direction:column;gap:8px;min-height:70px;padding:12px;overflow:auto;background:#fbfcfe}
+.sl-agent-chat-message{max-width:92%;padding:10px 12px;border:1px solid #e0e7ef;border-radius:12px;background:#fff;color:#26384d;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.sl-agent-chat-message.is-user{align-self:flex-end;border-color:#d5e3f4;background:#edf5ff}
+.sl-agent-chat-message.is-agent{align-self:flex-start}
+.sl-agent-form{display:flex;flex-direction:column;gap:7px;padding:12px;border-top:1px solid #e8edf3;background:#fff}
+.sl-agent-form[hidden]{display:none}
+.sl-agent-form label{font-size:11px;font-weight:700;color:#34465a}
+.sl-agent-form select,.sl-agent-form textarea{width:100%;min-width:0;border:1px solid #d3dce7;border-radius:9px;padding:9px 10px;background:#fff;color:#172b43;font:inherit;font-size:13px}
+.sl-agent-form textarea{resize:vertical;min-height:72px;max-height:150px}
+.sl-agent-send{align-self:flex-start;min-height:38px;padding:0 16px;border:0;border-radius:9px;background:#1f5a91;color:#fff;font-weight:700;cursor:pointer}
+.sl-agent-send:disabled{opacity:.55;cursor:not-allowed}
+.sl-agent-panel-foot{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px 12px;border-top:1px solid #edf0f4;background:#fff}
+.sl-agent-panel-foot button{border:1px solid #d8e1ea;border-radius:8px;padding:6px 9px;background:#fff;color:#27415e;font-size:11px;font-weight:700;cursor:pointer}
+.sl-agent-panel-foot small{flex-basis:100%;color:#66778b;font-size:10px;line-height:1.4}
+@media(max-width:600px){
+ .sl-agent-widget{right:12px;bottom:12px}
+ .sl-agent-panel{right:-2px;bottom:58px;width:min(390px,calc(100vw - 24px));max-height:min(70dvh,640px);min-height:270px}
+ .sl-agent-launcher{min-height:45px;padding:0 13px}
+}
+
 /* Stockland ERP 16.1.91 • Breakpoint and responsive layout rules • Ordered source module. */
 /* ==========================================================================
    16.1.39 RESPONSIVE SYSTEM
@@ -2993,37 +3027,3 @@ body[data-sl-theme],body[data-sl-theme="sapphire"]{
 #stockland-app .sl-notification-badge{background:#c0392b}
 
 .sl-code-block{background:var(--sl-surface-2,#f4f6f8);border:1px solid var(--sl-border,#d5dbe1);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;margin:10px 0}
-
-/* Stockland Agent: native compact launcher and responsive drawer; no inert capture controls. */
-#slAgentWidget,#slAgentWidget *{box-sizing:border-box}
-.sl-agent-widget{position:fixed;right:20px;bottom:20px;z-index:100050;font-family:var(--sl-font,Inter,"Segoe UI",system-ui,sans-serif);color:#15283f}
-.sl-agent-launcher{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 15px;border:0;border-radius:999px;background:#103454;color:#fff;font-weight:700;box-shadow:0 10px 30px rgba(8,30,55,.24);cursor:pointer}
-.sl-agent-launcher-mark{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:rgba(255,255,255,.14);font-size:15px}
-.sl-agent-launcher-arrow{font-size:16px;line-height:1;opacity:.9}
-.sl-agent-panel{position:absolute;right:0;bottom:60px;display:flex;flex-direction:column;width:min(390px,calc(100vw - 28px));max-height:min(72vh,650px);min-height:300px;overflow:hidden;border:1px solid #d7e0ea;border-radius:18px;background:#fff;box-shadow:0 18px 54px rgba(16,36,59,.22)}
-.sl-agent-panel[hidden]{display:none}
-.sl-agent-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#103454;color:#fff}
-.sl-agent-panel-head>div{display:flex;flex-direction:column;gap:3px}
-.sl-agent-panel-head b{font-size:14px}
-.sl-agent-panel-head small{font-size:11px;opacity:.8}
-.sl-agent-panel-head button{width:32px;height:32px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;cursor:pointer}
-.sl-agent-status{padding:12px 14px;border-bottom:1px solid #e8edf3;background:#f6f8fb;color:#44556a;font-size:12px;line-height:1.55}
-.sl-agent-messages{display:flex;flex:1;flex-direction:column;gap:8px;min-height:70px;padding:12px;overflow:auto;background:#fbfcfe}
-.sl-agent-chat-message{max-width:92%;padding:10px 12px;border:1px solid #e0e7ef;border-radius:12px;background:#fff;color:#26384d;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.sl-agent-chat-message.is-user{align-self:flex-end;border-color:#d5e3f4;background:#edf5ff}
-.sl-agent-chat-message.is-agent{align-self:flex-start}
-.sl-agent-form{display:flex;flex-direction:column;gap:7px;padding:12px;border-top:1px solid #e8edf3;background:#fff}
-.sl-agent-form[hidden]{display:none}
-.sl-agent-form label{font-size:11px;font-weight:700;color:#34465a}
-.sl-agent-form select,.sl-agent-form textarea{width:100%;min-width:0;border:1px solid #d3dce7;border-radius:9px;padding:9px 10px;background:#fff;color:#172b43;font:inherit;font-size:13px}
-.sl-agent-form textarea{resize:vertical;min-height:72px;max-height:150px}
-.sl-agent-send{align-self:flex-start;min-height:38px;padding:0 16px;border:0;border-radius:9px;background:#1f5a91;color:#fff;font-weight:700;cursor:pointer}
-.sl-agent-send:disabled{opacity:.55;cursor:not-allowed}
-.sl-agent-panel-foot{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px 12px;border-top:1px solid #edf0f4;background:#fff}
-.sl-agent-panel-foot button{border:1px solid #d8e1ea;border-radius:8px;padding:6px 9px;background:#fff;color:#27415e;font-size:11px;font-weight:700;cursor:pointer}
-.sl-agent-panel-foot small{flex-basis:100%;color:#66778b;font-size:10px;line-height:1.4}
-@media(max-width:600px){
- .sl-agent-widget{right:12px;bottom:12px}
- .sl-agent-panel{right:-2px;bottom:58px;width:min(390px,calc(100vw - 24px));max-height:min(70dvh,640px);min-height:270px}
- .sl-agent-launcher{min-height:45px;padding:0 13px}
-}
