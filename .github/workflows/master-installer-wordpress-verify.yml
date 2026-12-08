@@ -131,6 +131,8 @@ jobs:
           find scripts/release -name '*.php' -print0 | xargs -0 -n1 php -l
           php -l ci/qa/private_vault_backup_restore.php
           python3 -m unittest ci/qa/test_document_intake_contract.py
+          python3 -m unittest ci/qa/test_agent_platform_room_contract.py
+          node --check src/stockland-erp-app/assets/app.js
           php scripts/release/tests/management_intelligence_contract.php
           bash -n scripts/release/verify_master_installer.sh scripts/release/backup_restore_check.sh scripts/release/e2e/run_all.sh scripts/release/tests/backup_restore_guard_test.sh
           bash scripts/release/tests/backup_restore_guard_test.sh

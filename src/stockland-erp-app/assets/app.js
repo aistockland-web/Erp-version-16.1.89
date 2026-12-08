@@ -201,8 +201,9 @@ return '<div class="sl-nav-section">WORKSPACE</div>'+button('dashboard','Dashboa
  button('products','Product Master',!!c.products)+
  button('finance','Finance & Accounting',!!c.finance_view)+
  button('hr','HR & Payroll',canHR)+
+ button('agents','Agent Workspace',!!c.settings)+
  group('management','Management','users',[
- ['users','Users & Organization',!!c.settings],['calendar','Business Calendar',!!c.settings],['audit','Audit Log',!!u.can_cost],['health','System Health',!!c.system_health],['control','System Control',!!c.install_schema],['agents','Agent Configuration Room',!!c.settings]
+ ['users','Users & Organization',!!c.settings],['calendar','Business Calendar',!!c.settings],['audit','Audit Log',!!u.can_cost],['health','System Health',!!c.system_health],['control','System Control',!!c.install_schema]
  ])+
  button('intelligence','Management Intelligence',!!(c.finance_view&&['owner','management'].includes(u.role)))+
  button('reports','Reports & Analytics',canReports)+
@@ -483,6 +484,7 @@ if(content){
 applyFinanceTableLabels();
 bind();
 watchTableHolders();
+mountStocklandAgentWidget();
 if(state.view==='intelligence')bindManagementIntelligence();if(state.view==='agents'&&!state.agentPlatform&&!state.agentPlatformLoading&&!state.agentPlatformError)loadAgentPlatform();
 if(state.view==='dashboard'&&state.boot.user?.role==='owner'&&state.boot.user?.capabilities?.wholesale)loadWholesaleSurplusAdvice(false);
 if(state.view==='products' && !state.catalogLoading && !state.catalogSearchPending && (state.catalog===null || state.catalogQuery!==String(state.productQuery||'').trim())) {
@@ -496,6 +498,75 @@ function loadAgentPlatform(){
  api16('/app/agent-platform/configuration').then(data=>{state.agentPlatform=data;state.agentPlatformError='';state.agentPlatformEvaluation=null;}).catch(error=>{state.agentPlatformError=error.message||'Agent Platform configuration could not be loaded.';}).finally(()=>{state.agentPlatformLoading=false;render();});
 }
 function agentPlatformRoleNames(){return {owner:'Owner',management:'Management',branch_manager:'Branch Manager',sales_employee:'Sales Employee',warehouse_manager:'Warehouse Manager',warehouse_employee:'Warehouse Employee',auditor:'Auditor'};}
+let stocklandAgentWidgetAvailability=null;
+let stocklandAgentWidgetLoaded=false;
+let stocklandAgentWidgetBusy=false;
+function appendStocklandAgentMessage(role,text){
+ const list=document.getElementById('slAgentMessages');if(!list)return;
+ const bubble=document.createElement('div');
+ bubble.className='sl-agent-chat-message '+('user'===role?'is-user':'is-agent');
+ bubble.textContent=String(text||'');
+ list.appendChild(bubble);list.scrollTop=list.scrollHeight;
+}
+async function loadStocklandAgentAvailability(){
+ const status=document.getElementById('slAgentStatus'),form=document.getElementById('slAgentForm'),select=document.getElementById('slAgentSelect');
+ if(!status||!form||!select)return;
+ status.textContent='Checking your active ERP agent assignment…';form.hidden=true;
+ try{
+  const payload=await api16('/app/agent-platform/available');
+  stocklandAgentWidgetAvailability=payload;stocklandAgentWidgetLoaded=true;
+  const agents=Array.isArray(payload.agents)?payload.agents:[];
+  select.innerHTML='';
+  agents.forEach(agent=>{const option=document.createElement('option');option.value=String(agent.id||'');option.textContent=String(agent.name||'Stockland Agent');select.appendChild(option);});
+  form.hidden=!(payload.chat_available===true&&agents.length>0);
+  status.textContent=payload.message||payload.runtime?.detail||'Agent availability checked.';
+  const workspace=document.getElementById('slAgentWorkspace');
+  if(workspace)workspace.hidden=!state.boot?.user?.capabilities?.settings;
+  const send=document.getElementById('slAgentSend');
+  if(send)send.disabled=form.hidden;
+ }catch(error){
+  stocklandAgentWidgetAvailability=null;stocklandAgentWidgetLoaded=false;
+  status.textContent=error.message||'The ERP agent service could not be reached.';
+  const workspace=document.getElementById('slAgentWorkspace');
+  if(workspace)workspace.hidden=!state.boot?.user?.capabilities?.settings;
+ }
+}
+function mountStocklandAgentWidget(){
+ if(!state.boot?.user||document.getElementById('slAgentWidget'))return;
+ const host=document.createElement('div');host.id='slAgentWidget';host.className='sl-agent-widget';
+ host.innerHTML='<button type="button" class="sl-agent-launcher" id="slAgentToggle" aria-controls="slAgentPanel" aria-expanded="false"><span class="sl-agent-launcher-mark" aria-hidden="true">✦</span><span>Stockland Agent</span><span class="sl-agent-launcher-arrow" id="slAgentArrow" aria-hidden="true">⌃</span></button>'+
+ '<section class="sl-agent-panel" id="slAgentPanel" role="region" aria-label="Stockland Agent" hidden>'+
+ '<header class="sl-agent-panel-head"><div><b>Stockland Agent</b><small>Read-only ERP assistance</small></div><button type="button" id="slAgentClose" aria-label="Collapse Stockland Agent">⌄</button></header>'+
+ '<div class="sl-agent-status" id="slAgentStatus" role="status" aria-live="polite">Open the panel to check your assigned agent.</div>'+
+ '<div class="sl-agent-messages" id="slAgentMessages" role="log" aria-live="polite"></div>'+
+ '<form class="sl-agent-form" id="slAgentForm" hidden><label for="slAgentSelect">Assigned specialist</label><select id="slAgentSelect" name="agent_id"></select><label for="slAgentQuestion">Ask about an authorized ERP workflow</label><textarea id="slAgentQuestion" name="message" rows="3" maxlength="2000" placeholder="Ask about your authorized Stockland ERP information…" required></textarea><button type="submit" class="sl-agent-send" id="slAgentSend">Send question</button></form>'+
+ '<footer class="sl-agent-panel-foot"><button type="button" id="slAgentRefresh">Refresh</button><button type="button" id="slAgentWorkspace" hidden>Agent Workspace</button><small>Assistance only. No approvals, postings or ERP changes.</small></footer></section>';
+ document.body.appendChild(host);
+ const panel=document.getElementById('slAgentPanel'),toggle=document.getElementById('slAgentToggle'),arrow=document.getElementById('slAgentArrow');
+ const setOpen=open=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',open?'true':'false');arrow.textContent=open?'⌄':'⌃';if(open&&!stocklandAgentWidgetLoaded)loadStocklandAgentAvailability();};
+ toggle.addEventListener('click',()=>setOpen(panel.hidden));
+ document.getElementById('slAgentClose')?.addEventListener('click',()=>setOpen(false));
+ document.getElementById('slAgentRefresh')?.addEventListener('click',()=>{stocklandAgentWidgetLoaded=false;loadStocklandAgentAvailability();});
+ document.getElementById('slAgentWorkspace')?.addEventListener('click',()=>{setOpen(false);state.view='agents';state.agentPlatform=null;state.agentPlatformDraft=null;render();});
+ document.getElementById('slAgentForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();if(stocklandAgentWidgetBusy)return;
+  const question=document.getElementById('slAgentQuestion'),send=document.getElementById('slAgentSend'),select=document.getElementById('slAgentSelect');
+  const message=String(question?.value||'').trim(),agentId=String(select?.value||'');
+  if(!message||!agentId||!stocklandAgentWidgetAvailability?.chat_available)return;
+  stocklandAgentWidgetBusy=true;if(send)send.disabled=true;
+  appendStocklandAgentMessage('user',message);question.value='';
+  const status=document.getElementById('slAgentStatus');if(status)status.textContent='Requesting a read-only answer…';
+  try{
+   const response=await api16('/app/agent-platform/chat',{method:'POST',body:JSON.stringify({agent_id:agentId,message})});
+   appendStocklandAgentMessage('agent',response.answer||'The agent returned an empty answer.');
+   if(Array.isArray(response.sources)&&response.sources.length){
+    appendStocklandAgentMessage('agent','Sources: '+response.sources.map(source=>String(source.label||'ERP source')+' — '+String(source.period||source.scope||'authorized scope')).join('; '));
+   }
+   if(status)status.textContent='Answer received. This page does not save conversation history.';
+  }catch(error){appendStocklandAgentMessage('agent',error.message||'The agent request failed.');if(status)status.textContent='The request was not completed.';}
+  finally{stocklandAgentWidgetBusy=false;if(send)send.disabled=!stocklandAgentWidgetAvailability?.chat_available;question?.focus();}
+ });
+}
 function agentPlatformPage(){
  const cfg=state.agentPlatform,draft=state.agentPlatformDraft||agentPlatformDefaultDraft(),roleNames=agentPlatformRoleNames();
  if(!cfg)return '<div class="sl-dashboard-page" id="agentPlatformPage">'+title('Agent Configuration Room','Configure specialist business agents with controlled ERP capabilities.')+'<div class="sl-panel">'+(state.agentPlatformLoading?'<div class="sl-empty">Loading the Agent Platform registry…</div>':'<div class="sl-notice sl-danger-block">'+esc(state.agentPlatformError||'The configuration registry is unavailable.')+'</div><button type="button" class="sl-btn primary" id="refreshAgentPlatform">Retry</button>')+'</div></div>';
@@ -509,35 +580,36 @@ function agentPlatformPage(){
   const available=cap.assignable===true&&cap.status==='AVAILABLE';
   return '<div class="sl-panel"><div class="sl-statline"><b>'+esc(cap.name||cap.id)+'</b><span class="sl-pill '+(available?'success':'muted')+'">'+esc(cap.status)+'</span></div><div class="sl-sub">'+esc(cap.id)+'</div><p>'+esc(cap.description||'')+'</p><div class="sl-sub">'+esc(cap.mode||'')+' · '+esc(cap.data_scope||'')+'</div></div>';
  }).join('');
- const providerRows=providers.map(provider=>'<div class="sl-statline"><span>'+esc(provider.name)+'</span><span class="sl-pill muted">'+esc(provider.status)+'</span></div>').join('');
+ const providerRows=providers.map(provider=>'<div class="sl-statline"><span>'+esc(provider.name)+'</span><span class="sl-pill '+(provider.status==='READY'?'success':provider.status==='NOT_IMPLEMENTED'?'muted':'warn')+'">'+esc(provider.status)+'</span></div>').join('');
  const roleChecks=(cfg.audience_roles||[]).map(role=>'<label class="sl-agent-role-option"><input type="checkbox" name="audience_roles" value="'+esc(role.id)+'" '+(draft.audience_roles.includes(role.id)?'checked':'')+'> '+esc(role.name)+'</label>').join('');
  const providerOptions=providers.map(provider=>'<option value="'+esc(provider.id)+'" '+(draft.provider===provider.id?'selected':'')+'>'+esc(provider.name)+' — '+esc(provider.status)+'</option>').join('');
  const templateOptions=templates.map(t=>'<option value="'+esc(t.id)+'" '+(draft.specialist===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('');
  const capabilityOption=capabilities.filter(cap=>cap.assignable===true&&cap.status==='AVAILABLE').map(cap=>'<label class="sl-agent-role-option"><input type="checkbox" name="capabilities" value="'+esc(cap.id)+'" '+(draft.capabilities.includes(cap.id)?'checked':'')+'> '+esc(cap.name)+' <span class="sl-pill success">Read only</span></label>').join('')||'<div class="sl-empty">No assignable capability is currently available.</div>';
- const evaluation=state.agentPlatformEvaluation?'<div class="sl-panel"><div class="sl-statline"><b>Configuration validation receipt</b><span class="sl-pill info">CONFIGURATION ONLY</span></div><p>'+esc(state.agentPlatformEvaluation.disclaimer||'')+'</p>'+(state.agentPlatformEvaluation.checks||[]).map(check=>'<div class="sl-statline"><span>'+esc(check.id)+'</span><span class="sl-pill '+(check.status==='PASS'?'success':check.status==='FAIL'?'danger':'warn')+'">'+esc(check.status)+'</span></div><div class="sl-sub">'+esc(check.detail)+'</div>').join('')+'<p><b>Activation allowed:</b> No</p></div>':'';
+ const evaluation=state.agentPlatformEvaluation?'<div class="sl-panel"><div class="sl-statline"><b>Configuration validation receipt</b><span class="sl-pill info">NO MODEL CALL</span></div><p>'+esc(state.agentPlatformEvaluation.disclaimer||'')+'</p>'+(state.agentPlatformEvaluation.checks||[]).map(check=>'<div class="sl-statline"><span>'+esc(check.id)+'</span><span class="sl-pill '+(check.status==='PASS'||check.status==='READY'?'success':check.status==='FAIL'?'danger':'warn')+'">'+esc(check.status)+'</span></div><div class="sl-sub">'+esc(check.detail)+'</div>').join('')+'<p><b>Activation allowed:</b> '+(state.agentPlatformEvaluation.activation_allowed?'Yes':'No')+'</p></div>':'';
  return '<div class="sl-dashboard-page sl-agent-platform" id="agentPlatformPage">'+
- title('Agent Configuration Room','Create and manage specialist-agent profiles. This workspace configures metadata only; it does not execute agents or approve ERP transactions.','<button type="button" class="sl-btn" id="refreshAgentPlatform">Refresh registry</button>')+
- '<div class="sl-notice sl-notice-warn"><b>Runtime unavailable:</b> '+esc(runtime.status||'SOURCE_ONLY_NOT_DEPLOYED')+'. Agent activation, model calls and automated business actions are disabled.</div>'+
- '<div class="sl-grid sl-kpi-grid"><div class="sl-card"><div class="label">Configured profiles</div><div class="value">'+agents.length+'</div><div class="meta">Draft, suspended or retired</div></div><div class="sl-card"><div class="label">Assignable capabilities</div><div class="value">'+capabilities.filter(x=>x.assignable===true&&x.status==='AVAILABLE').length+'</div><div class="meta">Explicitly connected tools only</div></div><div class="sl-card"><div class="label">Model providers</div><div class="value">0</div><div class="meta">No provider credentials configured</div></div><div class="sl-card"><div class="label">Execution runtime</div><div class="value">OFF</div><div class="meta">No Worker/D1/Workflow deployment</div></div></div>'+
- '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent registry</h3><small>Versioned specialist configuration; no profile can be activated from this release.</small></div><button type="button" class="sl-btn sl-btn-sm primary" id="newAgentProfile">New agent</button></div><div class="sl-grid sl-agent-card-grid">'+agentCards+'</div></section>'+
+ title('Agent Workspace','Configure role-assigned Stockland assistants, provider access and read-only capabilities in the ERP frontend.','<button type="button" class="sl-btn" id="refreshAgentPlatform">Refresh registry</button>')+
+ '<div class="sl-notice"><b>Native server gateway:</b> '+esc(runtime.status||'NOT_CONFIGURED')+'. '+esc(runtime.detail||'The model gateway is not enabled.')+'</div>'+
+ '<div class="sl-notice"><b>Owner-only setup:</b> set STOCKLAND_AGENT_OPENAI_API_KEY, STOCKLAND_AGENT_OPENAI_MODEL and STOCKLAND_AGENT_MODEL_CALLS_ENABLED=true in trusted WordPress server configuration. Never enter a key here. The ERP sends no provider request until all three values are present.</div>'+
+ '<div class="sl-grid sl-kpi-grid"><div class="sl-card"><div class="label">Configured profiles</div><div class="value">'+agents.length+'</div><div class="meta">Draft, suspended or retired</div></div><div class="sl-card"><div class="label">Assignable capabilities</div><div class="value">'+capabilities.filter(x=>x.assignable===true&&x.status==='AVAILABLE').length+'</div><div class="meta">Explicitly connected tools only</div></div><div class="sl-card"><div class="label">Ready model providers</div><div class="value">'+providers.filter(provider=>provider.status==='READY').length+'</div><div class="meta">Only the implemented OpenAI adapter can be activated</div></div><div class="sl-card"><div class="label">Native ERP runtime</div><div class="value">'+(runtime.model_calls_enabled?'READY':'OFF')+'</div><div class="meta">WordPress/PHP; no D1 or Worker required</div></div></div>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent registry</h3><small>Role-assigned profiles. Activation is allowed only after Owner-controlled server gateway configuration.</small></div><button type="button" class="sl-btn sl-btn-sm primary" id="newAgentProfile">New agent</button></div><div class="sl-grid sl-agent-card-grid">'+agentCards+'</div></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Specialist templates</h3><small>Start with a business-purpose template, then configure audience and approved tools.</small></div></div><div class="sl-grid sl-agent-template-grid">'+templateCards+'</div></section>'+
- '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent configuration studio</h3><small>Only configuration fields are accepted. Credentials, arbitrary tools and active execution are not supported.</small></div></div>'+
+ '<section class="sl-block"><div class="sl-block-head"><div><h3>Agent configuration studio</h3><small>Only profile metadata and approved read-only capabilities are accepted. Provider credentials remain server-side.</small></div></div>'+
  '<form id="agentConfigForm" class="sl-panel"><input type="hidden" name="id" value="'+esc(draft.id||'')+'"><div class="sl-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">'+
  '<label class="sl-field"><span>Agent name</span><input name="name" maxlength="80" required value="'+esc(draft.name||'')+'" placeholder="Example: Retail Insight Assistant"></label>'+
  '<label class="sl-field"><span>Specialist family</span><select name="specialist">'+templateOptions+'</select></label>'+
- '<label class="sl-field"><span>Model provider preference</span><select name="provider">'+providerOptions+'</select><small>All providers remain unconfigured until a secure Model Gateway is implemented.</small></label>'+
- '<label class="sl-field"><span>Model label (optional)</span><input name="model" maxlength="120" value="'+esc(draft.model||'')+'" placeholder="Provider model label only"></label>'+
- '<label class="sl-field"><span>Configuration state</span><select name="status"><option value="DRAFT" '+(draft.status==='DRAFT'?'selected':'')+'>Draft</option><option value="SUSPENDED" '+(draft.status==='SUSPENDED'?'selected':'')+'>Suspended</option><option value="RETIRED" '+(draft.status==='RETIRED'?'selected':'')+'>Retired</option></select><small>Active execution is not available.</small></label></div>'+
+ '<label class="sl-field"><span>Model provider preference</span><select name="provider">'+providerOptions+'</select><small>OpenAI Responses is the only implemented adapter. Other listed providers are not connected.</small></label>'+
+ '<label class="sl-field"><span>Model label (optional)</span><input name="model" maxlength="120" value="'+esc(draft.model||(draft.provider==='openai'?runtime.model||'':''))+'" placeholder="Server-configured model label"></label>'+
+ '<label class="sl-field"><span>Configuration state</span><select name="status"><option value="DRAFT" '+(draft.status==='DRAFT'?'selected':'')+'>Draft</option><option value="SUSPENDED" '+(draft.status==='SUSPENDED'?'selected':'')+'>Suspended</option><option value="RETIRED" '+(draft.status==='RETIRED'?'selected':'')+'>Retired</option>'+(runtime.activation_enabled?'<option value="ACTIVE" '+(draft.status==='ACTIVE'?'selected':'')+'>Active</option>':'<option value="ACTIVE" disabled>Active — server gateway not configured</option>')+'</select><small>Active enables read-only assistant access for assigned ERP roles, never transaction approval or posting.</small></label></div>'+
  '<label class="sl-field"><span>Business purpose</span><textarea name="purpose" rows="2" maxlength="500" required>'+esc(draft.purpose||'')+'</textarea></label>'+
  '<div class="sl-field"><span>Intended audience roles</span><div class="sl-agent-role-grid">'+roleChecks+'</div></div>'+
  '<div class="sl-field"><span>Available capability assignment</span><div class="sl-agent-role-grid">'+capabilityOption+'</div><small>Only the existing role/location-scoped retail insights and branch-scoped inventory summary read capabilities are assignable. Audience selection does not grant ERP access.</small></div>'+
  '<label class="sl-field"><span>Specialist instructions</span><textarea name="instructions" rows="5" maxlength="4000" placeholder="Describe this agent purpose, evidence standards and safe response boundaries. Do not enter secrets or private records.">'+esc(draft.instructions||'')+'</textarea></label>'+
- '<div class="sl-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sl-btn primary" type="submit" '+(state.agentPlatformSaving?'disabled':'')+'>'+(state.agentPlatformSaving?'Saving…':'Save configuration')+'</button><button class="sl-btn" type="button" id="resetAgentDraft">Clear form</button><button class="sl-btn" type="button" id="validateCurrentAgent" '+(!draft.id||state.agentPlatformSaving?'disabled':'')+'>Validate saved configuration</button><button class="sl-btn" type="button" disabled title="Execution remains disabled until the runtime, provider gateway and approval controls are deployed.">Activate — unavailable</button></div></form></section>'+
+ '<div class="sl-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sl-btn primary" type="submit" '+(state.agentPlatformSaving?'disabled':'')+'>'+(state.agentPlatformSaving?'Saving…':'Save configuration')+'</button><button class="sl-btn" type="button" id="resetAgentDraft">Clear form</button><button class="sl-btn" type="button" id="validateCurrentAgent" '+(!draft.id||state.agentPlatformSaving?'disabled':'')+'>Validate saved configuration</button><button class="sl-btn" type="button" id="activateAgentProfile" '+(!runtime.activation_enabled||!draft.id?'disabled':'')+' title="'+(runtime.activation_enabled?'Activate this saved profile for its assigned ERP roles.':'Owner server-side model gateway is not ready.')+'">Activate profile</button></div></form></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Capability and tool registry</h3><small>Capabilities are separate from user permissions; every call must still pass the ERP bridge authorization.</small></div></div><div class="sl-grid">'+capabilityCards+'</div></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Model gateway</h3><small>Provider-neutral preferences only. No key entry or provider request is enabled.</small></div></div><div class="sl-panel">'+providerRows+'<div class="sl-sub" style="margin-top:10px">Credentials must be held in an approved platform secret store, never in agent profiles, WordPress options, D1, logs or prompts.</div></div></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Knowledge registry</h3><small>Approved SOPs and documents are not yet connected.</small></div></div><div class="sl-panel"><span class="sl-pill muted">'+esc((cfg.knowledge||{}).status||'NOT_CONNECTED')+'</span><p>'+esc((cfg.knowledge||{}).detail||'No knowledge sources are active.')+'</p></div></section>'+
  (evaluation?'<section class="sl-block"><h3>Latest configuration check</h3>'+evaluation+'</section>':'')+
- '<div class="sl-sub">Configuration revision '+esc(cfg.revision||0)+' · Product version '+esc(cfg.product_version||'16.2.18')+' · Execution mode: CONFIGURATION_ONLY_NOT_EXECUTABLE</div></div>';
+ '<div class="sl-sub">Configuration revision '+esc(cfg.revision||0)+' · Product version '+esc(cfg.product_version||'16.2.18')+' · Execution mode: '+esc(runtime.execution_mode||'NATIVE_READ_ONLY_CHAT')</div></div>';
 }
 function agentPlatformSelectTemplate(templateId){
  const template=(state.agentPlatform?.templates||[]).find(item=>item.id===templateId);if(!template)return;
@@ -560,6 +632,8 @@ function bindAgentPlatform(){
  }));
  page.querySelectorAll('[data-agent-evaluate]').forEach(button=>button.addEventListener('click',()=>validateAgentConfiguration(button.dataset.agentEvaluate)));
  page.querySelector('#validateCurrentAgent')?.addEventListener('click',()=>{const id=page.querySelector('[name="id"]')?.value;if(id)validateAgentConfiguration(id);});
+ page.querySelector('#activateAgentProfile')?.addEventListener('click',()=>{const status=page.querySelector('[name="status"]'),form=page.querySelector('#agentConfigForm');if(status&&form){status.value='ACTIVE';form.requestSubmit();}});
+ page.querySelector('[name="provider"]')?.addEventListener('change',event=>{if(event.target.value==='openai'&&state.agentPlatform?.runtime?.model){const model=page.querySelector('[name="model"]');if(model)model.value=state.agentPlatform.runtime.model;}});
  page.querySelector('#agentConfigForm')?.addEventListener('submit',saveAgentConfiguration);
 }
 async function saveAgentConfiguration(event){
@@ -576,7 +650,7 @@ async function saveAgentConfiguration(event){
   const response=await api16('/app/agent-platform/agents',{method:'POST',body:JSON.stringify(payload)});
   state.agentPlatformDraft=response.agent||null;state.agentPlatformEvaluation=null;
   state.agentPlatform=await api16('/app/agent-platform/configuration');
-  toast('Agent configuration saved. Execution remains disabled.',false);
+  toast(payload.status==='ACTIVE'?'Agent profile activated for its assigned roles. Read-only assistance only.':'Agent profile saved. It remains a draft until explicitly activated.',false);
  }catch(error){toast(error.message||'Agent configuration could not be saved.',true);}
  finally{state.agentPlatformSaving=false;render();}
 }

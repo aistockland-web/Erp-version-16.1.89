@@ -1043,3 +1043,45 @@ No ERP runtime PHP/JS, business routes, database schema, approval roles, product
 
 ### Acceptance
 Exact-head Python contract suite; PHP syntax; Bash syntax and DB backup guard tests; JSON parse; Intelligent Layer, WordPress bridge E2E, PHP 8.3/8.4 security/runtime, fail-closed security, and master-installer disposable verification. The master backup step must prove database restore and encrypted private-vault/key restore separately. Optional installer artifact generation remains skipped/disabled for this target.
+
+
+## Execution target — native Stockland Agent Workspace and guarded read-only runtime (8 December 2026)
+
+### Exact baseline and immutable installer
+- PR #164 work-branch HEAD was refreshed immediately before the target: \`293bd731068e546993c86d5bd7ed35a14a040afd\`. The previously supplied \`fa23e02e91f43561e1ee5eb01924c886428ace59\` is not the current branch ref.
+- The active product remains Stockland Ethiopia ERP **16.2.18**.
+- Immutable Owner installer: inner SHA-256 \`54d510b2c6e15f060173d08a5ee1c3ff097b6cec5d2821a2fbdb08a398fa4601\`; outer Actions artifact SHA-256 \`051535659f6ede6f829dc10eb43845fb66cf356ed3a495b2300572244c420879\`. This target does not build, replace, rewrite, merge, release, install or deploy the protected reference.
+
+### Gap established from source and screenshots
+- The former Agent Configuration Room only saved profile metadata and produced a configuration-validation receipt. It rejected ACTIVE profiles and did not call a model.
+- The oversized camera/audio/video panel in the supplied screenshots is not present in this ERP repository's checked-in \`assets/app.js\`; the media controls therefore were not a functional native ERP agent implementation.
+- The existing deep-health checks treated any detected outbound HTTP request as a core ERP provider dependency and failed routes based on advisor/AI/hub substrings instead of validating an explicit route allowlist.
+
+### Native ERP target implementation
+- Promote Agent Workspace to a first-class ERP navigation entry; configuration remains protected by existing \`stockland_manage_settings\`. No new capability is added to any role by default.
+- Add a compact expandable Stockland Agent launcher in the native ERP frontend. It obtains only active agents assigned to the current authenticated Stockland profile, sends one user-initiated question, displays safe source labels and keeps messages only in the current browser page. No persistent transcript or generic memory is created.
+- Add native WordPress/PHP \`GET /app/agent-platform/available\` and \`POST /app/agent-platform/chat\` endpoints. Both require \`Stockland_Authority::assert_profile()\`; role assignment comes from the active ERP profile, not an arbitrary WordPress role.
+- Implement one fixed-host OpenAI Responses adapter, gated by three Owner-controlled server constants/environment values: \`STOCKLAND_AGENT_OPENAI_API_KEY\`, \`STOCKLAND_AGENT_OPENAI_MODEL\`, and \`STOCKLAND_AGENT_MODEL_CALLS_ENABLED=true\`. The key is never accepted from the UI, returned to the UI, persisted in WordPress options, sent to D1, or written to logs.
+- The native PHP runtime requires no Cloudflare Worker, D1 or Workflow resource for simple user-initiated read-only chat. The external Worker remains disconnected from business writes and continues to expose only its documented read operation.
+- Only the existing aggregate methods \`agent_insights()\` (removes \`recent_sales\`) and \`agent_inventory_insights()\` may attach current ERP context. They use the current active profile's scope. No generic SQL, CRUD, unapproved tool call, file-byte, POS/Product Master/Receiving intake or posting operation is exposed.
+- Direct email/phone and private-identifier prompts are rejected before an optional provider request. Requests use the fixed HTTPS Responses endpoint, TLS verification, no redirects, 20-second timeout, 128 KiB response cap, 700 output tokens and \`store=false\`. Only explicit user submission can call the provider.
+- The native launcher intentionally does not render camera, microphone, live-stream or recording buttons. Those source pipelines are not implemented in this ERP branch; Product Master SKU/barcode scan remains a separate business workflow.
+- Health checks separately prove no external provider dependency in mandatory POS/inventory/ledger/accounting/HR/import/product modules, verify the optional model gateway's safety markers, and identify unapproved advisor/AI routes. Existing diagnostic keys remain as backward-compatible aliases with corrected semantics.
+
+### Owner-only prerequisites
+1. Define \`STOCKLAND_AGENT_OPENAI_API_KEY\` in trusted \`wp-config.php\` or server environment.
+2. Define \`STOCKLAND_AGENT_OPENAI_MODEL\` in the same trusted server configuration.
+3. Set \`STOCKLAND_AGENT_MODEL_CALLS_ENABLED=true\` only after explicit Owner authorization for provider processing and potential API spend.
+4. In ERP Agent Workspace create/save a specialist profile, assign only the available read-only aggregate capability or capabilities, select OpenAI, and activate only when the server reports READY.
+5. Assign the active profile only to the correct Stockland ERP roles. Location scope remains enforced by the existing Stockland authority and aggregate methods.
+
+No secret, paid provider account, model call, new Cloudflare resource, D1 database, Workflow deployment, production data, or Owner credential is provisioned by this source target.
+
+### Exact-head acceptance
+- \`python3 -m unittest ci/qa/test_agent_platform_room_contract.py\`
+- \`node --check src/stockland-erp-app/assets/app.js\`
+- Existing master-installer verification syntax-checks all plugin PHP and will execute the new test in its disposable matrix.
+- The provider is not called in CI. A separate HTTP-mocked WordPress integration test is required before claiming provider-response behavior verified. Owner-controlled server values are still required for live use.
+- The third-party/injected widget shown in the supplied screenshots is not present in this repository. Its source plugin/theme/script must be identified from the live WordPress asset inventory before attempting to remove it; this branch adds the compact native widget but does not claim to remove that external component.
+
+PR #164 remains OPEN / Draft / unmerged pending exact-head Actions and runtime/security verification.
