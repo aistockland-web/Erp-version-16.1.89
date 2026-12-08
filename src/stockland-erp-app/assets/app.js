@@ -609,7 +609,7 @@ function agentPlatformPage(){
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Model gateway</h3><small>Provider-neutral preferences only. No key entry or provider request is enabled.</small></div></div><div class="sl-panel">'+providerRows+'<div class="sl-sub" style="margin-top:10px">Credentials must be held in an approved platform secret store, never in agent profiles, WordPress options, D1, logs or prompts.</div></div></section>'+
  '<section class="sl-block"><div class="sl-block-head"><div><h3>Knowledge registry</h3><small>Approved SOPs and documents are not yet connected.</small></div></div><div class="sl-panel"><span class="sl-pill muted">'+esc((cfg.knowledge||{}).status||'NOT_CONNECTED')+'</span><p>'+esc((cfg.knowledge||{}).detail||'No knowledge sources are active.')+'</p></div></section>'+
  (evaluation?'<section class="sl-block"><h3>Latest configuration check</h3>'+evaluation+'</section>':'')+
- '<div class="sl-sub">Configuration revision '+esc(cfg.revision||0)+' · Product version '+esc(cfg.product_version||'16.2.18')+' · Execution mode: '+esc(runtime.execution_mode||'NATIVE_READ_ONLY_CHAT')</div></div>';
+ '<div class="sl-sub">Configuration revision '+esc(cfg.revision||0)+' · Product version '+esc(cfg.product_version||'16.2.18')+' · Execution mode: '+esc(runtime.execution_mode||'NATIVE_READ_ONLY_CHAT')+'</div></div>';
 }
 function agentPlatformSelectTemplate(templateId){
  const template=(state.agentPlatform?.templates||[]).find(item=>item.id===templateId);if(!template)return;
