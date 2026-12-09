@@ -6,6 +6,8 @@ on:
       - infra/stockland-intelligent-technology-layer-2026-11-29
     paths:
       - src/stockland-erp-app/**
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
+      - infra/stockland-intelligent-layer/README.md
       - ci/qa/agent_bridge_integration.php
       - scripts/release/complete_baseline.php
       - scripts/release/verify_master_installer.php
@@ -21,6 +23,8 @@ on:
       - delivery/stockland-full-erp-completion-2026-11-11
     paths:
       - src/stockland-erp-app/**
+      - docs/engineering/STOCKLAND_ERP_INTELLIGENT_TECHNOLOGY_LAYER_2026-11-29.md
+      - infra/stockland-intelligent-layer/README.md
       - ci/qa/agent_bridge_integration.php
       - scripts/release/complete_baseline.php
       - scripts/release/verify_master_installer.php
