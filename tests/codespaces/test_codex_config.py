@@ -17,7 +17,7 @@ class CodexConfigurationTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("one thread", result.stdout)
+        self.assertIn("one configured CLI thread", result.stdout)
 
     def test_devcontainer_does_not_prescribe_machine_capacity(self) -> None:
         config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
